@@ -1,0 +1,62 @@
+// Compiled only into the separate projector regression test.
+private var requested:Boolean;
+private var probeTicks:int;
+private var settled:int;
+private var lastReport:String;
+private var journal:flash.net.SharedObject;
+
+private function probe(e:Event):void
+{
+   ++probeTicks;
+   if (!journal) journal = flash.net.SharedObject.getLocal("pb2_capture_probe");
+   var label:String = String(game.currentLabel);
+   var filename:String = decodeURIComponent(game.loaderInfo.url).toLowerCase();
+   var chamber:Boolean = filename.indexOf("switchyard") >= 0;
+   var message:String = label + " / " + game.currentFrame;
+   try {
+      if (game.currentFrame == 1 && game.conti && game.conti.visible)
+         game.conti.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN));
+      else if (label == "intro" && game.CACHED_MAPS) game.gotoAndStop("menu");
+      else if (label == "menu") {
+         game.gotoAndStop("difch");
+      } else if (label == "difch" && !requested) {
+         requested = true;
+         game.CMPG_THIS_LEVEL = filename.indexOf("c1a") >= 0 ? 1 : 0;
+         if (chamber) openSwitchyard();
+         if (game.CMPG_THIS_LEVEL == 1 && !chamber) game.GotoMap("c1a");
+         else game.dif_normal.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
+      } else if (label == "gaming" && !recording && playerIndex() >= 0 && game.fps_delta > 0 && !game.firstframe) {
+         if (chamber) host.frameRate = 30;
+         if (++settled > 30) { mouseHeld = false; startCapture(); }
+      }
+      if (chamber && recording) game.key_up = frame == 4 || (frame >= 34 && frame <= 44);
+      if (frame >= (chamber ? 86 : 32)) {
+         stopCapture();
+         var lines:Array = buffer.toString().split("\n");
+         var result:Object = {session:JSON.parse(lines[0]), boxes:JSON.parse(lines[1]).boxes.length,
+            first:JSON.parse(lines[2]), last:JSON.parse(lines[lines.length-2]), requested:requested, movie:filename};
+         if (chamber) {
+            var hasBNG:Boolean = false;
+            for each (var gun:Object in game.guns) {
+               if (gun && gun.wep == 7 && gun.stat_bullets == 10 && gun.stat_power == 4) hasBNG = true;
+            }
+            if (!hasBNG) throw new Error("Missing Switchyard CS-BNG");
+            result.trajectory = [];
+            for (var i:int = 2; i < lines.length - 1; ++i) {
+               var f:Object = JSON.parse(lines[i]);
+               if (f.timing.lite_physics !== true) throw new Error("Switchyard capture left Low physics");
+               var a:Object = f.actors[f.player_id];
+               result.trajectory.push([f.n, f.timing.gspeed2, a.y, a.vy, a.grounded, a.move_y, a.weapon]);
+            }
+         }
+         journal.data.result = "PB2_PROBE_BEGIN" + JSON.stringify(result) + "PB2_PROBE_END";
+         message = "done";
+      }
+   } catch (error:Error) { message = "error " + message + " " + error.toString(); }
+   if (message != lastReport || probeTicks % 90 == 0) {
+      journal.data.status = message;
+      journal.flush();
+      lastReport = message;
+   }
+   if (message == "done" || message.indexOf("error ") == 0) host.removeEventListener(Event.EXIT_FRAME, probe);
+}

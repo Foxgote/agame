@@ -3,8 +3,8 @@ entry_symbol = "example_library_init"
 compatibility_minimum = "4.1"
 
 [libraries]
-windows.debug.x86_64 = "res://bin/libagame_ext.dll"
-windows.release.x86_64 = "res://bin/libagame_ext.dll"
+windows.debug.x86_64 = "res://bin/agame_ext.dll"
+windows.release.x86_64 = "res://bin/agame_ext.dll"
 [dependencies]
 windows.debug = {
   "res://bin/libgcc_s_seh-1.dll": "",

@@ -13,6 +13,9 @@
 
 #include "example.h"
 #include "hello_world.h"
+#include "physics_test_chamber.h"
+#include "atom_sandbox.h"
+#include "rig_simulation.h"
 
 using namespace godot;
 
@@ -32,6 +35,10 @@ void initialize_example_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_RUNTIME_CLASS(ExampleRuntime);
 	GDREGISTER_INTERNAL_CLASS(ExampleInternal);
 	GDREGISTER_CLASS(HelloWorld);
+	GDREGISTER_CLASS(PhysicsTestChamber);
+	GDREGISTER_CLASS(AtomSandbox);
+	GDREGISTER_CLASS(ClockSandbox);
+	GDREGISTER_CLASS(RigSimulation);
 }
 
 void uninitialize_example_module(ModuleInitializationLevel p_level) {

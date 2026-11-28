@@ -1,7 +1,7 @@
-# 2D Shooter Restart
+# C++ Particle Physics Lab
 
-The prior 3D space prototype was removed from the playable Godot project and its game-specific C++ source. A small Godot 4.6 2D graybox now demonstrates movement, aiming, hitscan damage, breakable props, temporary debris, and a jointed ragdoll.
+The default playable scene is now a single-character C++ particle physics lab. The character is formed from particles linked by distance constraints and simulated with Verlet-style integration, a spatial-hash collision broad phase, particle collision, and platform collision. Controls support movement, jump, crouch bias, free ragdoll mode, mouse dragging, and radial impulses.
 
-Generic godot-cpp example classes and the PB2/Unity reference folders remain. They are not loaded by the new game.
+This is an original implementation of general particle solver techniques informed by high-level behavior in the PB2 reference. No decompiled code or reference art is loaded into the chamber. The older GDScript shooter remains as a separate example.
 
-Validation target: run `main/project/tests/runtime_smoke.gd` with Godot 4.6 headless. No runtime validation has been recorded yet.
+Validation: `cmake --build main/build --config Debug` succeeds and writes `main/project/bin/agame_ext.dll`. Godot 4.6.1 launches the default physics lab headlessly without errors, and `res://tests/runtime_smoke.gd` passes. A GUI run exposed particles carrying inward velocity through platform contacts; swept top contacts and normal-velocity removal now keep the character supported. The controlled pose now uses damped pose forces and a grounded pelvis target, while free-ragdoll mode disables them. GUI smoke checks confirmed the character renders, reset works, and free-ragdoll mode toggles. Walk/jump tuning now uses the PB2 reference's 30 Hz movement values scaled to this 1280-pixel viewport: grounded acceleration 3.3 reference units/tick², air acceleration 0.44, jump velocity 10 units/tick, and gravity 0.5 units/tick². The avatar remains front-facing and gets alternating lateral leg swing; the HUD reports pelvis velocity for tuning.

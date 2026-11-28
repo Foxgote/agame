@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="AudioStream" path="res://assets/pb2/bng_fire.wav" id="1_fire"]
+[ext_resource type="AudioStream" path="res://assets/pb2/bng_impact.wav" id="2_impact"]
+
+[node name="ClockSandbox" type="ClockSandbox"]
+
+[node name="BngFire" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("1_fire")
+volume_db = -8.0
+max_polyphony = 4
+
+[node name="BngImpact" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("2_impact")
+volume_db = -8.0
+max_polyphony = 4

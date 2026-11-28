@@ -1,0 +1,18 @@
+<room>
+  <box x="16" y="90" w="1248" h="18" m="0"/>
+  <box x="16" y="646" w="1248" h="20" m="0"/>
+  <box x="16" y="108" w="18" h="538" m="0"/>
+  <box x="1246" y="108" w="18" h="538" m="0"/>
+  <box x="207" y="615" w="96" h="31" m="0"/>
+  <box x="330" y="554" w="120" h="18" m="0"/>
+  <box x="506" y="458" w="122" h="22" m="0"/>
+  <box x="697" y="352" w="104" h="19" m="0"/>
+  <box x="900" y="482" w="162" h="20" m="0"/>
+  <box x="1130" y="560" w="44" h="86" m="0"/>
+  <box x="173" y="343" w="112" h="18" m="0"/>
+  <box x="414" y="270" w="106" h="18" m="0"/>
+  <player x="106" y="646" tox="0" toy="0" hea="100" hmax="100" team="0" side="1" char="1" incar="-1" botaction="0" ondeath="-1"/>
+  <enemy x="446" y="646" tox="0" toy="0" hea="100" hmax="100" team="1" side="-1" char="2" incar="-1" botaction="0" ondeath="-1"/>
+  <enemy x="984" y="482" tox="0" toy="0" hea="100" hmax="100" team="1" side="-1" char="2" incar="-1" botaction="0" ondeath="-1"/>
+  <gun x="245" y="596" model="gun_bfg" command="0" upg="3"/>
+</room>
