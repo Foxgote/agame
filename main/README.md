@@ -2,6 +2,49 @@
 
 Switchyard opens a walled orbital sandbox for studying Plazma Burst 2 movement in C++. Milky and the two PB2 targets each use eight atoms and twenty links on the Low physics setting. The floating blocks include a low step, ledges, walls and a raised target.
 
+## Game design direction — 1 December 2026
+
+The following describes the current design direction and prototype candidates, **not implemented features or authorization to change the solver**. The existing Switchyard reference scenes, 30 Hz comparisons and 120 Hz regression targets remain intact.
+
+### Physical specialization and movement
+
+The game is a 2D cyberpunk physics shooter: lethal gunplay, atom-based bodies, ragdoll parkour, recoil-assisted movement and expressive cybernetic builds. Augmentations should change the player's interaction with physical rules rather than merely increase statistics. Specializations emerge from combinations of equipment, not mandatory permanent character classes.
+
+- **Momentum / surfer:** Toggle low or effectively zero ground friction. Normal traction permits running, acceleration and braking; gliding preserves existing momentum but removes ordinary traction-dependent step control. Removing friction does not itself accelerate the body. Slopes, recoil, external impulses and compatible rail mechanisms can supply speed. Restore traction to brake, turn or prepare a jump. Test a friction toggle without an energy cost first; powered magnetic adhesion and its resource cost are separate, undecided mechanics.
+- **Thruster:** Jetpack Joyride-like vertical control, controlled falling and rapid aerial correction while maintaining forward motion. Force, energy and balance parameters remain open.
+- **Grappler / magnetic traversal:** Tether swinging, release timing, momentum redirection, and optional magnetic boots for wall or ceiling traversal. Surface adhesion is not automatically global gravity reversal. These are combinable abilities, not a single prescribed kit.
+- **Baseline:** Preserve ordinary PB2-style movement, wall jumps, ragdoll, aim/body correction and weapon boosts. A character without movement implants must remain enjoyable and combat-viable.
+
+A target experience is a high-speed left-to-right racing or combat course: hardlight bridges, grindrails, loops, wall jumps, gaps, recoil boosts, backflips, midair pose correction and momentum-preserving landings. Sonic, Jetpack Joyride and the rhythmic action sequences of Geometry Dash are experiential references, not separate game engines or mandatory scripted sequences. Failed landings should permit physical recovery when possible; races and combat share the same physical rules. Custom creators can constrain equipment or supply temporary standardized builds. Different builds may take different routes through the same map.
+
+**Proposed first experiment:** isolate traction-dependent ground drive from glide momentum and verify that the unequipped body retains its existing traces. Use a short test course with a slope, gap, wall and landing surface before adding rail loops, powered adhesion or complex combinations. Compare momentum retention, braking, landing and recovery, contact stability, high-speed collision handling and baseline regression. Exact friction, activation, acceleration, adhesion and resource values remain undecided.
+
+### Progression and multiplayer scope
+
+Survival multiplayer is an emerging candidate for the flagship player experience; custom maps remain the unrestricted creative and competitive ecosystem, and an authored campaign remains important. This is a product-direction discussion, not a change to the offline-first engineering dependencies in the liaison roadmap.
+
+Keep vertical power growth modest (BRM5-style capability acquisition and diminishing returns); prioritize meaningful equipment refinement, physical trade-offs, new movement options and personal expression. A starter rifle should remain dangerous. Avoid gear-score gates, bullet sponges, routine durability, ammunition farming and randomized loot complexity that displace the core action. Infinite reserve ammo and weapon-specific reloads remain design intent. A simple cooperative loop is meet friends, configure equipment, travel, fight, complete objectives, earn currency and customize.
+
+Node-based expeditions, clearance races, difficulty-dependent encounters and collapsing anomaly territories are candidates, not committed survival rules. Shared versus instanced nodes, procedural encounter variation, persistence and reward allocation remain open. Account-wide cosmetic credit, additional character slots and creator-published cosmetics are also candidates; earning rules, artist publishing, moderation, cosmetic/anatomical boundaries and hitbox fairness need separate design. No economy implementation is implied.
+
+### 3D-assisted sprite builder and physical animation authoring
+
+The owner creates and finishes all character artwork. The proposed sprite generator is an **offline art-production tool**, not a switch to 3D gameplay or a replacement for the atom rig.
+
+The current playable body's procedural posing works well for combat locomotion but does not provide a general authored animation library. Simply projecting a 3D animation onto the 2D atom rig is insufficient: limb foreshortening, torso rotation, overlap and draw order can make existing fixed-perspective sprites fail to match the pose. A 3D-assisted pipeline may solve both the pose-reference and artwork problems together.
+
+Proposed workflow:
+
+1. Pose or animate a rigged 3D reference model with a fixed orthographic gameplay camera. Define the projection explicitly (e.g. Y/Z if X is the depth axis); do not assume all imported rigs use the same axes.
+2. Sample skeletal landmarks and prop attachment transforms. Retarget proportions and export candidate 2D atom target trajectories, limb angles, timing and prop anchors in a consistent coordinate system.
+3. Render synchronized transparent sprite references, preferably separate anatomical/prop layers with correct pivots, depth ordering and pose-dependent foreshortening. Test complete pose references as an alternative where segmentation is impractical.
+4. Let the owner paint over, clean up and replace the generated artwork. Preview the edited sprites and target motion together in the rig/sprite builder; correct projection artifacts or per-frame layering manually.
+5. Export validated animation data and associated artwork for runtime use. Atom targets express desired poses; collision, external impulse, stability and ragdoll remain authoritative. Do not teleport physical atoms to match a render. Partial-body blending and action interruption are candidates; gameplay hitboxes and prop state must remain readable and synchronized.
+
+A small first art test is a looping **coffee-drinking idle/emote**: reach for a cup, maintain the hand/cup attachment, bring it to the mouth, tilt naturally, sip and return to idle. This tests hand/prop alignment and difficult limb perspectives before expanding to sitting on the metro, leaning, inspecting weapons, reloading, dancing, reviving or other niche actions. The owner performs final sprite edits; generated assets are references, not final art.
+
+The existing character/creature rig builder is a potential host for the preview, mapping, correction and export workflow. Exact UI, file format, render/layer conventions, frame sampling, animation blending and compatibility with the playable fixed body must be specified and tested later. Core combat remains procedural and physically responsive; special authored actions must yield appropriately to impacts and loss of stability.
+
 ## 120 Hz clock experiment
 
 Open [the clock sandbox](project/clock_sandbox.tscn) and press **F6**. **F5** opens the original 30 Hz Low reference. Both use the same room, characters, weapons and controls. Try jumping with **0** equipped, aim and hold fire, then hold **X**. For a cannon boost, equip **7** and fire toward the floor.
