@@ -19,6 +19,34 @@ A target experience is a high-speed left-to-right racing or combat course: hardl
 
 **Proposed first experiment:** isolate traction-dependent ground drive from glide momentum and verify that the unequipped body retains its existing traces. Use a short test course with a slope, gap, wall and landing surface before adding rail loops, powered adhesion or complex combinations. Compare momentum retention, braking, landing and recovery, contact stability, high-speed collision handling and baseline regression. Exact friction, activation, acceleration, adhesion and resource values remain undecided.
 
+### Stability and midair recovery — discussion / prototype candidate
+
+High-speed traversal needs a distinction between voluntary ragdoll, involuntary impact destabilization and ordinary translational speed. A deliberate backflip should allow a quick return to a controllable pose; tapping X must not cancel the consequences of a severe hit.
+
+**Current implementation (master, inspected 1 December 2026):** [pb2_body.cpp](https://github.com/Foxgote/agame/blob/master/main/src/pb2_body.cpp), particularly `Body::control()` (lines 751–908), `Body::pose()`, `Body::turn()`, `Body::hit()` and `Body::blast()`. Stability is clamped to [-0.5, 1.0]; nonnegative stability enters the controlled body branch, while negative stability uses atom-driven ragdoll motion. Holding X applies `stability = std::min(-.1, stability)` and enables rotational input. Root speed squared above 400 (20 units per 30 Hz reference tick, or 600 stage units/s) reduces stability toward -0.5. Negative stability recovers at a base rate of .02 per reference tick when X is released and hip (TOE) speed is below the current 4*recovery threshold; terrain proximity can accelerate this. Positive stability has a separate recovery rule. These are existing PB2-derived behaviors, not the proposed new model.
+
+**Owner's proposed direction:** retain one signed stability variable initially, but give voluntary ragdoll a shallow negative threshold and severe impacts a much deeper deficit. Candidate X thresholds are -0.01 or -0.05; a proposed extended lower bound is -1.0, with extreme impacts potentially reaching -0.9. Preserve the minimum operation: pressing X can lower stability but never raise it. For example, `stability = std::min(-0.05, stability)` leaves an already destabilized character at -0.9. Releasing or repeatedly tapping X must not erase impact penalties.
+
+Illustrative values, not tuned balance:
+| Event | Stability |
+| --- | ---: |
+| Full control | 1.00 |
+| Voluntary ragdoll | -0.01 to -0.05 |
+| Moderate impact | -0.20 |
+| Heavy impact | -0.50 |
+| Extreme impact | -0.90 |
+
+At the existing unconditional-equivalent base recovery rate of 0.6 stability/s, deficits of -0.01, -0.05 and -0.9 would take approximately 17 ms, 83 ms and 1.5 s respectively to reach zero (before tick quantization, recovery gates, additional impacts or terrain bonuses). Reaching zero is not the same as regaining full stability or completing the physical pose correction.
+
+**Physical criteria to explore:**
+- Do not punish high constant linear velocity by itself. Separate whole-body translation from relative atom motion, angular velocity, constraint/pose error and disruptive impacts or acceleration. A coherent body gliding at high speed may remain controllable; a violent collision can cause deep instability even at low resulting speed.
+- Replace or revise the absolute root-speed destabilization and absolute hip-speed recovery gates for the new mode. Distinguish ordinary gravity, intentional propulsion/recoil and uncontrolled impact loading; severe intended thrust may still have physical limits, but normal use of mobility equipment should not automatically incapacitate its user.
+- Explore A/D (acceleration intent) as a recovery or posture-correction input, rather than actual measured acceleration. X retains deliberate ragdoll priority. Releasing X permits recovery; movement input may request an upright or directionally tilted pose. Jump/landing preparation and recovery relative to a magnetic contact surface normal were also discussed. Exact input semantics, automatic versus deliberate correction, and recovery orientation are unresolved. Posture intent must not create ground traction when friction is disabled.
+- Apply bounded pose correction while preserving translational momentum and respecting collision/constraint solving. The existing `turn()` directly shifts atom positions and blends velocities toward root velocity, so it cannot be assumed momentum-preserving. Avoid snapping, unintended propulsion, clipping and abrupt transitions from atom-driven motion to the upright root collider.
+- Consider implant specialization in angular correction, impact tolerance and recovery strength only after the baseline works; no automatic universal stability upgrade or finalized energy cost.
+
+**Suggested validation:** preserve the original 30 Hz reference and 120 Hz comparison tests; evaluate the new recovery as an isolated candidate. Compare voluntary X release at low and high linear speed, controlled flips with different angular rates, repeated X taps after moderate/severe hits, high-speed rail landing, recoil/jetpack propulsion, recovery during further impacts, constrained spaces and lethal/dead bodies. Record stability, atom-relative motion, orientation, root and atom velocities, collision events and time to controlled posture. Check for velocity gain/loss attributable solely to pose correction and confirm equivalent behavior per elapsed second at different simulation rates. The new design intentionally may differ from conventional PB2 recovery; acceptance tolerances and final formulas remain to be decided through playtesting.
+
 ### Progression and multiplayer scope
 
 Survival multiplayer is an emerging candidate for the flagship player experience; custom maps remain the unrestricted creative and competitive ecosystem, and an authored campaign remains important. This is a product-direction discussion, not a change to the offline-first engineering dependencies in the liaison roadmap.
