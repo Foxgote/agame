@@ -73,6 +73,79 @@ A small first art test is a looping **coffee-drinking idle/emote**: reach for a 
 
 The existing character/creature rig builder is a potential host for the preview, mapping, correction and export workflow. Exact UI, file format, render/layer conventions, frame sampling, animation blending and compatibility with the playable fixed body must be specified and tested later. Core combat remains procedural and physically responsive; special authored actions must yield appropriately to impacts and loss of stability.
 
+### Scene-first movement and sprite architecture — latest owner direction (1 December 2026)
+
+**Immediate priority: movement rework and the sprite machine, before expanding the weapon system.** Derive requirements from short, concrete gameplay scenes rather than independently designing a large list of mechanics. Use the existing prototype weapons or neutral scripted impact fixtures to test the body. The earlier traction experiment remains useful, but follows the initial separation of control, pose and recovery. Preserve the reference implementation and regression evidence. This section is a design handoff, not authorization to implement on the liaison branch.
+
+#### First integration scene: coffee, impact, ragdoll, recovery
+
+1. The character idles facing the camera and sips coffee. The authored sprite animation presents a frontal view while the nested physical body remains a side-oriented 2D rig. Visual perspective and physical orientation are independent; changing artwork alone does not change collision geometry.
+2. A heavy plasma impact interrupts the idle while the character is still front-facing. **Front → impact → intermediate three-quarter frames → side-facing ragdoll** is the intended visual sequence, not a turn before impact. Physics responds immediately; the renderer follows the moving body throughout the perspective transition. Prop release/spill is a candidate event for the test, not a prerequisite for the first movement refactor.
+3. The character is flung into the left wall, takes impact damage under the physical rules, bounces off and lands on his back. The ragdoll is a live physical simulation, not a prerecorded fall animation.
+4. Recovery becomes eligible according to stability and relevant physical motion. High constant translation alone should not prohibit recovery; relative motion, rotation, impacts and support are relevant candidates. The existing signed stability proposal above remains provisional.
+5. For this supine recovery, show **one hand-anchored sitting-up transition sprite frame**, then immediately return to the limb-based side-facing ready pose. No extended get-up animation or mandatory multi-frame recovery sequence. The hand is anchored visually to the support; whether a physical hand-support constraint is needed is an engineering question. The frame duration and exact recovery input remain open.
+6. Before displaying the recovery frame, check that the actual sitting-up configuration and its path fit in the available space. A low ceiling may prevent even sitting up; do not play an impossible recovery or teleport through it. Wait or remain in a constrained physical state if no valid recovery is possible. If the sitting-up configuration fits but a full upright pose does not, the controlled limb-based body attempts the ready pose against the ceiling and remains hunched/partially crouched as contacts require. Straighten when clearance permits. The visual change may be abrupt, but physical state and momentum must remain coherent. Further impacts can interrupt recovery.
+
+The scene is an acceptance fixture, not a hardcoded animation sequence. Later test prone, sideways, airborne and obstructed variants without requiring a complete library of get-up animations. Use actual physics feedback for pose selection. Do not make fast combat wait for presentation.
+
+#### Art and sprite machine direction
+
+- Owner leans toward tier D, approximately 100–128 native pixels of standing character height (128 px is a proposed working reference, not a finalized asset specification). Street Fighter III is a visual-density reference only. Preserve detailed pixel-art identity without the obvious rotating-cutout appearance of older Flash games. Native sprite size is independent of world-space physics dimensions and camera zoom.
+- Support side, three-quarter and frontal views in both directions as appropriate, with **multiple intermediate perspective frames** rather than only five discrete images. Use these generously for turning, ordinary movement, social gestures and other expressive presentation. Recovery deliberately uses only the single transition frame; visual richness elsewhere is the priority.
+- Hybrid presentation: authored expressive frames or layered pose references for difficult perspectives; articulated limb-based textures for the ready stance and unpredictable physical motion. Perspective selection, foreshortening, pivots, seams, draw order and prop anchors matter. A live nested ragdoll remains the physical foundation even while authored artwork is displayed. Do not require all emotes to visibly conform to a side-facing silhouette.
+- Keep the owner-led 3D-assisted offline sprite-production workflow described above. Codex provides template, projection/export, preview and runtime composition; the owner paints/finishes the assets. Investigate compositing articulated parts before applying a consistent pixel-grid treatment, but final filtering, palette, camera and art pipeline are not locked.
+- Presentation must read physical state and events, not write authoritative positions, momentum, collision geometry or damage. Animation can separately request desired physical poses through a controller; a visual perspective frame alone must not impose a pose. Renderer events and simulation timing are independent. Avoid coupling animation interruption to completion of a render frame.
+- First placeholder test: frontal coffee loop, impact while frontal, multiple intermediate turn frames, side ragdoll, one hand-plant recovery frame, limb-based controlled stance. Compare pixel-art rotations, seams, depth ordering, prop attachment, and apparent alignment with the actual hit regions. Owner approves the visual result before broadening the sprite library.
+
+#### Code rework proposal for Codex
+
+Source inspection on master, 1 December 2026: `main/src/pb2_body.h` blob `20538f399c1e3b73b88a1350509bddd51427aa5e`, `main/src/pb2_body.cpp` blob `57885d24afee83e70fb6a89826069d04a047dd67`, `main/src/atom_sandbox.cpp` blob `a38de7168609fe466112de433ae04a8ef3753890`, `main/src/rig_simulation.cpp` blob `291f26793034e71b00fd30e5207d501ce55356fc`. Reinspect current code before implementation. The existing body has eight fixed atoms, a separate upright root position/velocity, twenty links and eleven derived segments. The existing sandbox orders integration/solve, projectile processing, fire/control, then a final atom-motion constraint pass in the 120 Hz scene. The generic rig preview uses a separate Verlet solver, inverse masses and seconds-based units; it is not a drop-in replacement for the playable body. No new tests were run during this design discussion.
+
+Suggested responsibility boundaries (names and file layout are proposals; prefer small reversible extraction over wholesale rewrite):
+
+| Responsibility | Existing seam / proposed work |
+| --- | --- |
+| Physical body | Preserve `Body::integrate()`, `solve()`, `chains()`, connector/contact corrections and reference collision behavior initially. Own atom state, constraints, contacts and physical impulses. |
+| Character control and stability | Extract portions of `Body::control()` into locomotion, impact/recovery and posture-intent logic. Preserve original behavior during extraction. Explicit controlled/ragdoll/recovering/dead states are a candidate alongside continuous stability; avoid contradictory state sources. |
+| Pose generation/application | Separate `Body::pose()` and aiming/gesture target generation from correction. Audit `Body::turn()`, which directly adjusts atom positions and blends velocities toward root velocity. Prototype bounded, contact-aware, momentum-preserving correction rather than unconditional snapping. |
+| Recovery clearance | Evaluate candidate configuration and swept path against terrain (including relevant atoms/capsules and root clearance). Recheck as contacts change. Permit a valid constrained controlled posture instead of requiring a fully upright body; dead bodies cannot recover. |
+| Presentation | Extract `AtomSandbox::draw_milky()` and related drawing/texture selection into a renderer consuming body snapshots, pose/perspective intent and impact/recovery events. Support authored frames, per-part textures, independent perspective transitions, depth ordering and attachments. No physics writes. |
+| Rig/sprite authoring | Use a validated humanoid template and versioned export mapping anatomical roles, pivots, pose targets, perspective frames, layers and props. Bridge `rig_document.gd` / `RigSimulation` and playable rig explicitly; don't silently unify their solvers or units. |
+
+The separate upright root and atom-driven ragdoll are a major technical risk for coherent high-speed recovery, gliding and directional posture. **Retain the hybrid root during initial refactoring.** Investigate atom-authoritative locomotion later as a measured alternative, not a decision to discard the tuned PB2 controller. Keep `tick_scale` and reference units explicit; 120 Hz is the candidate gameplay clock, independent of render FPS. Existing timing/order changes require regression evidence. Mass/impulse interfaces and contact normals are needed for future equipment, but no sweeping mass, rail or gravity rewrite is necessary for the first scene.
+
+Proposed engineering order:
+
+- [ ] Protect reference scenes and tests; capture neutral gait, jump, wall contact, impact and recovery baselines; document timing, units and state ownership.
+- [ ] Behavior-preserving extraction of stability, locomotion and pose generation/application seams from the current body. Keep the existing root and reference behavior intact.
+- [ ] Isolated new stability/recovery experiment: shallow voluntary ragdoll versus deep impact penalty, no X-tap reset, meaningful relative motion checks, momentum continuity, terrain-aware recovery and immediate interruption.
+- [ ] Establish validated physical-to-visual snapshot/pose interfaces and a minimal sprite-machine export/preview path. This work can proceed alongside the controller refactor using neutral temporary artwork.
+- [ ] Build the coffee/impact/wall/hand-plant/ready scene, including blocked-sit and blocked-stand variants. Test render rates independently of simulation rate. Request only needed owner art deliverables via `docs/liaison/CREATIVE_REQUIREMENTS.md`.
+- [ ] Playtest running, deliberate flips, midair correction and momentum-preserving landing. Then isolate friction/traction, and later rails, adhesion, propulsion and tethers. No new arsenal required for this milestone.
+
+Validation: keep the current native `clock_contact_test`, clock and orbital smoke tests and documented 30/120 Hz comparisons. Add repeatable fixtures for immediate impact during an authored animation, recovery clearance (both sit-up blocked and upright-only blocked), interrupted recovery, death, X taps, high-speed controlled motion, joint separation, penetration and momentum across state changes. Compare physical state with the sprite renderer enabled/disabled and at different rendering rates. Verify no visual transition delays a physical hit, no invalid pose forces geometry penetration and no renderer changes physical outcomes. Exact tolerances, pose correction equations and asset format require engineering review and owner approval.
+
+### Combat direction and deferred initial arsenal
+
+Owner clarified that combat is fast, lethal and opportunistic: **Raze-style PvP TTK with PB2 physical freedom**, rather than prolonged RPG rotations. A starter rifle stays dangerous; ordinary fights can resolve in seconds or fewer, with displacement creating immediate opportunities rather than requiring a long stagger cycle. Sustained ragdoll pressure is less of a general balance concern in this fast combat model, though it can be a worthwhile response to exceptional heavy mech builds. Do not add blanket stun immunity or large health pools on the basis of a hypothetical problem; test encounters. Heavy protection should have physical tradeoffs. Armour, shields, exact damage and TTK values are not yet defined.
+
+Owner-selected first arsenal (after movement and sprite-machine work; not implemented or an immediate task):
+
+| Prototype | Intended comparison / role |
+| --- | --- |
+| Rail sniper | Gauss precision, charged physical shot and recoil |
+| Glock-style pistol | Lightweight chemical-ballistic secondary |
+| Assault rifle | Baseline conventional gunplay |
+| Plasma heavy launcher | Heavy plasma impact and splash/disruption |
+| Pulse shotgun | Close-range physical displacement, recoil/movement interaction |
+| Hardlight blade | Articulated melee and physical reach |
+| Laser sniper | Instantaneous precision contrasted with rail sniper |
+| Laser assault rifle | Energy-based gunplay contrasted with ballistic rifle |
+| Plasma grenade | Plasma damage/disruption |
+| Pulse grenade | Physical displacement and movement interaction |
+
+These roles are first-pass design interpretations, not finalized stats or asset briefs. Keep the broader catalogue (chemical ballistics, Gauss, plasma, photonic, hardlight, pulse/force, guided drones/missiles, exotic explosive payloads, particle/superheavy weapons and cross-family melee) as later design space. Do not expand weapon content, attachments or balance matrices until body/renderer foundations are established. Existing weapons are sufficient test fixtures for now. Derive subsequent interactions from short gameplay scenes; health/armour/shields, energy, mass, damage, reload details and balance remain open.
+
 ## 120 Hz clock experiment
 
 Open [the clock sandbox](project/clock_sandbox.tscn) and press **F6**. **F5** opens the original 30 Hz Low reference. Both use the same room, characters, weapons and controls. Try jumping with **0** equipped, aim and hold fire, then hold **X**. For a cannon boost, equip **7** and fire toward the floor.
