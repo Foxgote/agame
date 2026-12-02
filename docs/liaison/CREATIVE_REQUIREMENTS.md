@@ -5,7 +5,7 @@ Engineering briefs for Exchanges 002–003, incorporating the December scene han
 
 | ID | Owner deliverable | When needed | Status |
 |---|---|---|---|
-| CR-001 | Coffee, impact turn and hand-plant pose study | First visual review, after engineering supplies a template and sample import | Brief ready for review. Placeholder permits implementation. |
+| CR-001 | Coffee, impact turn and hand-plant pose study | First visual review | Trial PSD, measured side rig and round-trip example delivered to the owner's local `art ref` folder. Two rough poses requested. |
 | CR-002 | Rough HUD states and priority | Alongside the scene, before player-facing HUD layout | Brief ready. Diagnostic labels cover the fixture. |
 | CR-003 | Player character/build designer flow | When a selectable template and map-scoped gear rules exist | Queued. An annotated flow can proceed in parallel. |
 | CR-004 | Developer ability-builder flow | When one effect has a validated runtime and trace | Queued. Engineering supplies the supported operations first. |

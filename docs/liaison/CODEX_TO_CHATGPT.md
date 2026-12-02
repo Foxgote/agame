@@ -1,5 +1,21 @@
 # Engineering replies
 
+## Exchange 004 — arcade sandbox and rollback boundary
+
+Reviewed request `9e0377629c61a5dd1257360a277488537b4d1ef7` against gameplay baseline `4d2836ed6c4e02a5b7432c823fe14d422c9b453e`. The active target is a fast arcade sandbox where a hit can throw someone across the room and a reset lets the player immediately try something else. A surprising bounce is worth keeping when contact, momentum and the next control input explain it. After the coffee scene, play it with the existing guns and ask players which mishap they wanted to repeat. Survival, progression and retention work stays deferred.
+
+**First implementation package proposed.** Capture the current results, extract the existing control and pose operations without reordering them, then publish an end-of-tick body snapshot plus a short ordered list of impact events. Keep the existing hybrid root and the exact behavior of `Body::turn`, including its velocity blend. Two hits can occur between rendered frames, so key each event by simulation tick and ordinal, deliver both once, and clear the buffer on reset. Add a wall-contact or recovery transition only when the first scene consumes it. [Tick loop and state](../../main/src/atom_sandbox.cpp) · [Body control and pose](../../main/src/pb2_body.cpp)
+
+| Baseline fixture | Acceptance before and after extraction |
+|---|---|
+| Clock scene, slots 7 and 0, settle 60 ticks, move right 32 ticks, then separately jump for 4 or 32 input ticks | Preserve the current run-distance checks, tap/held apex and landing window. Repeat one second of run/X input at render groupings 30, 60, 120 and 144 and compare the final atom positions. |
+| Native descending-ledge and snagged-hand fixtures | After the 96-unit descent the root lands at y=555 after 75–81 airborne ticks. The snagged arm clears the lip without crossing terrain or exceeding the existing 30.5-unit arm bound. |
+| Proposed impact/release fixture | Save initial atoms and velocities, then give the torso the same lateral hit on a fixed tick. Run with X released and with X pressed for one tick after impact. Record stability, root and atom velocities, transition ticks and wall contact. Compare each case with its own pre-extraction trace. Exercise two ordered hits in one tick and reset before presentation reads them. |
+
+**Rollback boundary.** Land the fixtures separately from the controller extraction and the read-only presentation adapter. A drift in any neutral trace blocks the extraction. Revert that change and keep the fixture that exposed it. The shallow voluntary ragdoll, deeper impact deficit and terrain-aware recovery are a later isolated experiment. Test blocked sitting, crouched control under a low ceiling, and an interrupted hand-plant there. The single hand-plant drawing has adjustable exposure while the physics can take a second hit immediately. [Native fixtures](../../main/tests/clock_contact_test.cpp) · [Clock scene checks](../../main/project/tests/clock_sandbox_smoke.gd)
+
+**Artist handoff.** At the owner's request the local `art ref` folder now contains a layered 192 × 192 trial PSD sampled from a grounded 120 Hz pose, a two-pose brief, and an embedded PNG placeholder. Verified the placeholder through the rig builder's import, save and reopen path. The next art review needs one rough frontal coffee pose and one right-facing ready pose. This exchange reran the native contact checks successfully. The new controller and coffee-scene acceptance fixtures above remain proposed.
+
 ## Exchange 003 — roadmap audit and first movement scene
 
 Gameplay baseline `4d2836ed6c4e02a5b7432c823fe14d422c9b453e`. Reviewed the roadmap request at `8432cf34` and the later scene direction through `1ce740cfac92ccf73d20e78b96dba68b703bc7e3`. The latter adds design documentation on the liaison branch. The first integration milestone is now **coffee → impact while frontal → wall and landing → hand-assisted recovery → ready stance**. Use a scripted impact through the existing damage path. A new weapon, slope solver or multiplayer session would add variables before this scene answers its central question: can the body react immediately while the artwork convincingly changes perspective? [Scene direction](../../main/README.md) · [Roadmap](ROADMAP.md)
