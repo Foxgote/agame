@@ -16,6 +16,7 @@
 #include "physics_test_chamber.h"
 #include "atom_sandbox.h"
 #include "rig_simulation.h"
+#include "overhaul/playground_node.h"
 
 using namespace godot;
 
@@ -39,6 +40,7 @@ void initialize_example_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(AtomSandbox);
 	GDREGISTER_CLASS(ClockSandbox);
 	GDREGISTER_CLASS(RigSimulation);
+	GDREGISTER_CLASS(OverhaulPlayground);
 }
 
 void uninitialize_example_module(ModuleInitializationLevel p_level) {

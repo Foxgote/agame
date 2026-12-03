@@ -1,0 +1,354 @@
+#include "solver.h"
+#include <algorithm>
+#include <utility>
+
+namespace overhaul {
+namespace {
+constexpr double tau = 6.283185307179586;
+double angle(Vec a, Vec b) {
+	return std::atan2(a.cross(b), a.dot(b));
+}
+double wrap(double a) {
+	return std::remainder(a, tau);
+}
+double approach(double a, double b, double step) {
+	return a + std::clamp(b - a, -step, step);
+}
+} //namespace
+
+Rig humanoid() {
+	enum { Hip, Chest, Neck, Head, LeftKnee, LeftBoot, RightKnee, RightBoot, LeftElbow, LeftHand, RightElbow, RightHand };
+	Rig r;
+	// Hip, chest, neck, head, then knee/boot and elbow/hand pairs.
+	r.points = { { { 0, 0 }, 5, 6 }, { { 0, -22 }, 6, 7 }, { { 0, -30 }, 1.2, 4 }, { { 1, -39 }, 2.6, 7 },
+		{ { -2, 13 }, 2.2, 4 }, { { -9, 27 }, 1.4, 5 }, { { 9, 13 }, 2.2, 4 }, { { 7, 27 }, 1.4, 5 },
+		{ { -8, -9 }, 1.1, 3.5 }, { { -5, 3 }, .7, 3 }, { { 8, -12 }, 1.1, 3.5 }, { { 16, -19 }, .7, 3 } };
+	r.hip = Hip;
+	r.chest = Chest;
+	r.feet = { LeftBoot, RightBoot };
+	auto link = [&](int a, int b, double radius) {
+		r.links.push_back({ a, b, (r.points[a].rest - r.points[b].rest).length(), .00000015, radius });
+	};
+	link(Hip, Chest, 4);
+	link(Chest, Neck, 3);
+	link(Neck, Head, 3);
+	link(Hip, LeftKnee, 3);
+	link(LeftKnee, LeftBoot, 3);
+	link(Hip, RightKnee, 3);
+	link(RightKnee, RightBoot, 3);
+	link(Chest, LeftElbow, 2.5);
+	link(LeftElbow, LeftHand, 2.5);
+	link(Chest, RightElbow, 2.5);
+	link(RightElbow, RightHand, 2.5);
+	auto joint = [&](int a, int b, int c, double lo, double hi, double torque, double gait, double tuck, bool rest_relative = false) {
+		double rest = angle(r.points[b].rest - r.points[a].rest, r.points[c].rest - r.points[b].rest);
+		if (!rest_relative) { lo -= rest; hi -= rest; }
+		r.joints.push_back({ a, b, c, rest, lo, hi, .000004, torque, gait, tuck });
+	};
+	joint(Hip, Chest, Neck, -.65, .65, 100000, 0, .10);
+	joint(Chest, Neck, Head, -.8, .8, 60000, 0, -.12);
+	joint(Chest, Hip, LeftKnee, -1.9, 1.25, 210000, .62, -.82);
+	joint(Hip, LeftKnee, LeftBoot, -.08, 2.5, 155000, -.36, 1.35);
+	joint(Chest, Hip, RightKnee, -1.9, 1.25, 210000, -.62, -.82);
+	joint(Hip, RightKnee, RightBoot, -.08, 2.5, 155000, .36, 1.35);
+	// Shoulder turns cross the -pi/pi seam. Store limits as excursions from rest.
+	joint(Hip, Chest, LeftElbow, -1.6, 1.6, 48000, -.42, .22, true);
+	joint(Chest, LeftElbow, LeftHand, -1.5, 1.5, 30000, .18, -.36, true);
+	joint(Hip, Chest, RightElbow, -1.6, 1.6, 48000, .42, -.22, true);
+	joint(Chest, RightElbow, RightHand, -1.5, 1.5, 30000, -.18, .36, true);
+	return r;
+}
+
+Body::Body(Rig rig) :
+		definition(std::move(rig)), points(definition.points.size()), hits(points.size()), safe(points.size()), lengths(definition.links.size()), limits(definition.joints.size()), motors(limits.size()), targets(limits.size()), target_rates(limits.size()) {
+	reset({});
+}
+void Body::reset(Vec origin) {
+	for (int i = 0; i < int(points.size()); ++i) {
+		const auto &p = definition.points[i];
+		points[i] = { origin + p.rest, origin + p.rest, {}, p.mass > 0 ? 1 / p.mass : 0, p.radius };
+		hits[i].count = 0;
+	}
+	for (int i = 0; i < int(targets.size()); ++i) {
+		targets[i] = definition.joints[i].rest;
+	}
+	facts = {};
+	authority = 1;
+	phase = jump_age = 0;
+	jump_held = jumping = false;
+	measure({}, {});
+}
+void Body::impulse(Vec dv) {
+	for (auto &p : points) {
+		if (p.inverse_mass > 0) {
+			p.v += dv;
+		}
+	}
+}
+
+void solve_distance(Point &a, Point &b, const Link &link, Vec rest_axis, double dt, double &lambda) {
+	const double w = a.inverse_mass + b.inverse_mass;
+	if (w == 0) {
+		return;
+	}
+	const Vec ab = b.p - a.p;
+	const double n = ab.length(), alpha = link.compliance / (dt * dt);
+	const Vec axis = n > 1e-9 ? ab * (1 / n) : rest_axis.unit();
+	const double dl = (link.length - n - alpha * lambda) / (w + alpha);
+	lambda += dl;
+	a.p += axis * (-a.inverse_mass * dl);
+	b.p += axis * (b.inverse_mass * dl);
+}
+
+void Body::solve_joint(int i, double dt) {
+	const auto &j = definition.joints[i];
+	Point &a = points[j.a], &b = points[j.b], &c = points[j.c];
+	const Vec ab = b.p - a.p, bc = c.p - b.p;
+	const double ab2 = ab.dot(ab), bc2 = bc.dot(bc);
+	if (ab2 < 1e-8 || bc2 < 1e-8) {
+		return;
+	}
+	const Vec ga = ab.perp() * (1 / ab2), gc = bc.perp() * (1 / bc2), gb = (ga + gc) * -1;
+	const double w = a.inverse_mass * ga.dot(ga) + b.inverse_mass * gb.dot(gb) + c.inverse_mass * gc.dot(gc);
+	if (w < 1e-12) {
+		return;
+	}
+	auto apply = [&](double dl) {
+		a.p += ga * (a.inverse_mass * dl);
+		b.p += gb * (b.inverse_mass * dl);
+		c.p += gc * (c.inverse_mass * dl);
+	};
+	const double offset = wrap(angle(ab, bc) - j.rest);
+	const double error = offset - std::clamp(offset, j.lower, j.upper);
+	if (error != 0) {
+		// The passive limit wins over the active motor on this iteration.
+		const double old = limits[i];
+		const double trial = old - error / w;
+		limits[i] = error < 0 ? std::max(0.0, trial) : std::min(0.0, trial);
+		apply(limits[i] - old);
+		return;
+	}
+	limits[i] = 0;
+	const double cap = j.torque * j.effort * authority * dt * dt;
+	if (cap == 0) {
+		return;
+	}
+	const double alpha = j.compliance / (dt * dt);
+	const double rate = (ga.dot(a.p - a.previous) + gb.dot(b.p - b.previous) + gc.dot(c.p - c.previous)) / dt;
+	const double dl = (-wrap(j.rest + offset - targets[i]) - alpha * motors[i] - j.damping_time * (rate - target_rates[i])) /
+			(w * (1 + j.damping_time / dt) + alpha);
+	const double next = std::clamp(motors[i] + dl, -cap, cap);
+	apply(next - motors[i]);
+	motors[i] = next;
+}
+
+void Body::measure(Vec gravity, const std::vector<Surface> &terrain) {
+	facts = {};
+	double mass = 0;
+	for (const Point &p : points) {
+		if (p.inverse_mass > 0) {
+			const double m = 1 / p.inverse_mass;
+			mass += m;
+			facts.center += p.p * m;
+			facts.velocity += p.v * m;
+		}
+	}
+	facts.momentum = facts.velocity;
+	if (mass > 0) {
+		facts.center = facts.center * (1 / mass);
+		facts.velocity = facts.velocity * (1 / mass);
+	}
+	double inertia = 0, angular_momentum = 0;
+	for (const Point &p : points) {
+		if (p.inverse_mass > 0) {
+			const Vec arm = p.p - facts.center;
+			inertia += arm.dot(arm) / p.inverse_mass;
+			angular_momentum += arm.cross(p.v - facts.velocity) / p.inverse_mass;
+		}
+	}
+	facts.spin = inertia > 1e-9 ? angular_momentum / inertia : 0;
+	const Vec spine = points[definition.chest].p - points[definition.hip].p;
+	facts.orientation = std::atan2(spine.y, spine.x);
+	const Vec up = gravity.unit() * -1;
+	for (int i = 0; i < int(points.size()); ++i) {
+		facts.contacts += hits[i].count;
+		for (int k = 0; k < hits[i].count; ++k) {
+			const auto &h = hits[i].contacts[k];
+			if (h.surface >= int(terrain.size()) || h.normal.dot(up) <= .45 || h.depth <= 1e-8) {
+				continue;
+			}
+			const auto &surface = terrain[h.surface];
+			const Vec edge = surface.b - surface.a;
+			const double along = std::clamp((points[i].p - surface.a).dot(edge) / std::max(1e-12, edge.dot(edge)), 0.0, 1.0);
+			if ((points[i].p - (surface.a + edge * along)).length() <= points[i].radius + .15) {
+				facts.load_normal += h.normal;
+				if (i == definition.feet[0] || i == definition.feet[1]) {
+					facts.support_normal += h.normal;
+					facts.traction = std::max(facts.traction, surface.material.static_friction);
+				}
+			}
+		}
+	}
+	facts.supported = facts.support_normal.dot(facts.support_normal) > 0;
+	facts.support_normal = facts.support_normal.unit();
+	facts.load_normal = facts.load_normal.unit();
+	for (const auto &l : definition.links) {
+		facts.max_stretch = std::max(facts.max_stretch, std::abs((points[l.b].p - points[l.a].p).length() - l.length));
+	}
+}
+
+void Body::drive(double dt, Vec gravity, const Input &in) {
+	authority = approach(authority, in.relax ? 0 : 1, dt * (in.relax ? 16 : tuning.authority_rate));
+	const Vec spine = (points[definition.chest].p - points[definition.hip].p).unit();
+	const Vec up = gravity.unit() * -1;
+	const Vec normal = facts.supported ? facts.support_normal : up;
+	const Vec tangent = (normal.dot(normal) > 0 ? normal : spine).perp();
+	const double along = facts.velocity.dot(tangent);
+	const double movement = std::clamp(in.move, -1.0, 1.0);
+	const double wish = movement * tuning.speed * (in.crouch ? .48 : 1);
+	double turn_accel = 0;
+	if (in.relax) {
+		turn_accel = movement * tuning.angular_assist;
+	} else {
+		// A bounded external arcade assist. A boost already faster than the request coasts.
+		if (facts.supported || movement != 0) {
+			const double bound = (facts.supported ? tuning.ground_accel * facts.traction : tuning.air_accel) * dt;
+			if (movement == 0 || along * movement < wish * movement) {
+				impulse(tangent * (std::clamp(wish - along, -bound, bound) * authority));
+			}
+		}
+		if (in.jump && !jump_held && facts.supported) {
+			impulse(normal * std::max(0.0, tuning.jump_speed - facts.velocity.dot(normal)));
+			jumping = true;
+			jump_age = 0;
+		}
+		if (!in.jump && jump_held && jumping) {
+			const double early = std::max(0.0, 1 - jump_age / std::max(dt, tuning.jump_cut_window));
+			impulse(up * (-tuning.jump_cut_fraction * early * std::max(0.0, facts.velocity.dot(up))));
+			jumping = false;
+		}
+		if (facts.load_normal.dot(facts.load_normal) > 0) {
+			turn_accel = std::clamp(62 * angle(spine, facts.load_normal) - tuning.angular_damping * facts.spin,
+								 -tuning.angular_assist, tuning.angular_assist) *
+					authority;
+		}
+	}
+	if (in.relax || (!in.jump && facts.supported)) {
+		jumping = false;
+	}
+	jump_held = in.jump;
+	if (jumping) {
+		jump_age += dt;
+	}
+	for (auto &p : points) {
+		if (p.inverse_mass > 0) {
+			p.v += (p.p - facts.center).perp() * (turn_accel * dt);
+		}
+	}
+	phase = std::remainder(phase + along * dt * .085, tau);
+	for (int i = 0; i < int(targets.size()); ++i) {
+		const auto &j = definition.joints[i];
+		const double gait = j.gait * std::sin(phase) * std::min(1.0, std::abs(along) / 100);
+		const double next = j.rest + std::clamp(gait + (in.crouch ? j.tuck : 0), j.lower, j.upper);
+		target_rates[i] = wrap(next - targets[i]) / dt;
+		targets[i] = next;
+	}
+}
+
+void Body::solve_contacts(const std::vector<Surface> &terrain) {
+	for (int i = 0; i < int(points.size()); ++i) {
+		auto &p = points[i];
+		if (p.inverse_mass > 0) {
+			p.p = slide_disk(safe[i], p.p, p.radius, terrain, hits[i]);
+		}
+	}
+	for (const auto &l : definition.links) {
+		Point &a = points[l.a], &b = points[l.b];
+		const int samples = std::max(1, int(std::ceil(l.length / (2 * l.radius))));
+		for (int k = 1; k < samples; ++k) {
+			const double t = double(k) / samples, u = 1 - t;
+			const Vec start = safe[l.a] * u + safe[l.b] * t, end = a.p * u + b.p * t;
+			PointContacts shaft;
+			const Vec delta = slide_disk(start, end, l.radius, terrain, shaft) - end;
+			if (!shaft.count) {
+				continue;
+			}
+			const double w = u * u * a.inverse_mass + t * t * b.inverse_mass;
+			if (w == 0) {
+				continue;
+			}
+			a.p += delta * (u * a.inverse_mass / w);
+			b.p += delta * (t * b.inverse_mass / w);
+		}
+	}
+	// A shaft projection can push a joint toward a different face of a corner.
+	for (int i = 0; i < int(points.size()); ++i) {
+		auto &p = points[i];
+		if (p.inverse_mass > 0) {
+			p.p = slide_disk(safe[i], p.p, p.radius, terrain, hits[i]);
+		}
+		safe[i] = p.p;
+	}
+}
+
+void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &in) {
+	if (!(dt > 0) || !std::isfinite(dt)) {
+		return;
+	}
+	// Re-evaluate previous contacts against the current gravity before consuming them.
+	measure(gravity, terrain);
+	drive(dt, gravity, in);
+	for (int i = 0; i < int(points.size()); ++i) {
+		auto &p = points[i];
+		safe[i] = p.previous = p.p;
+		hits[i].count = 0;
+		if (p.inverse_mass > 0) {
+			p.v += gravity * dt;
+			p.p += p.v * dt;
+		}
+	}
+	solve_contacts(terrain);
+	std::fill(lengths.begin(), lengths.end(), 0);
+	std::fill(limits.begin(), limits.end(), 0);
+	std::fill(motors.begin(), motors.end(), 0);
+	for (int pass = 0; pass < tuning.iterations; ++pass) {
+		for (int i = 0; i < int(definition.links.size()); ++i) {
+			const auto &l = definition.links[i];
+			solve_distance(points[l.a], points[l.b], l, definition.points[l.b].rest - definition.points[l.a].rest, dt, lengths[i]);
+		}
+		for (int i = 0; i < int(definition.joints.size()); ++i) {
+			solve_joint(i, dt);
+		}
+		solve_contacts(terrain);
+	}
+	for (int i = 0; i < int(points.size()); ++i) {
+		auto &p = points[i];
+		if (p.inverse_mass == 0) {
+			continue;
+		}
+		const Vec incoming = p.v;
+		p.v = (p.p - p.previous) * (1 / dt);
+		for (int k = 0; k < hits[i].count; ++k) {
+			const auto &h = hits[i].contacts[k];
+			const double vn = p.v.dot(h.normal);
+			const auto &material = terrain[h.surface].material;
+			const double approach_speed = -incoming.dot(h.normal);
+			const double rebound = approach_speed > 45 ? material.restitution * approach_speed : 0;
+			p.v += h.normal * std::max(0.0, rebound - vn);
+			const Vec tangent = h.normal.perp();
+			const double normal_impulse_per_mass = std::max(h.depth / dt, rebound - vn);
+			const double slip = p.v.dot(tangent);
+			const double kinetic = material.kinetic_friction * normal_impulse_per_mass;
+			p.v += tangent * (std::abs(slip) <= material.static_friction * normal_impulse_per_mass ? -slip : std::clamp(-slip, -kinetic, kinetic));
+		}
+	}
+	measure(gravity, terrain);
+	for (int i = 0; i < int(motors.size()); ++i) {
+		const double cap = definition.joints[i].torque * definition.joints[i].effort * authority * dt * dt;
+		if (cap > 0) {
+			facts.motor_use = std::max(facts.motor_use, std::abs(motors[i]) / cap);
+		}
+	}
+}
+
+} // namespace overhaul

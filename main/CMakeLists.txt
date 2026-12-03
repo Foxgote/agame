@@ -22,6 +22,9 @@ add_library(agame_ext SHARED
   src/atom_sandbox.cpp
   src/atom_sandbox_draw.cpp
   src/rig_simulation.cpp
+  src/overhaul/solver.cpp
+  src/overhaul/terrain.cpp
+  src/overhaul/playground_node.cpp
 )
 
 target_include_directories(agame_ext PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -29,6 +32,9 @@ target_link_libraries(agame_ext PRIVATE godot-cpp)
 
 add_executable(clock_contact_test EXCLUDE_FROM_ALL tests/clock_contact_test.cpp src/pb2_body.cpp)
 target_include_directories(clock_contact_test PRIVATE src)
+
+add_executable(overhaul_check EXCLUDE_FROM_ALL tests/overhaul_check.cpp src/overhaul/solver.cpp src/overhaul/terrain.cpp)
+target_include_directories(overhaul_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 # Drop DLL into the Godot project bin folder
 set(OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/project/bin")

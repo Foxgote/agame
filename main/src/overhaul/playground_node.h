@@ -1,0 +1,29 @@
+#pragma once
+
+#include "solver.h"
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/node2d.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+
+class OverhaulPlayground : public godot::Node2D {
+	GDCLASS(OverhaulPlayground, godot::Node2D)
+	overhaul::Body body{ overhaul::humanoid() };
+	std::vector<overhaul::Surface> terrain = overhaul::playground();
+	int hz = 120, gravity_mode = 0;
+	double accumulator = 0, dropped_seconds = 0, step_us = 0;
+	int64_t ticks = 0;
+	bool debug = true, pending_jump = false;
+	overhaul::Vec gravity() const;
+
+protected:
+	static void _bind_methods();
+
+public:
+	void _ready() override;
+	void _process(double delta) override;
+	void _draw() override;
+	void _unhandled_input(const godot::Ref<godot::InputEvent> &event) override;
+	void reset();
+	void advance(double seconds, double move, bool jump, bool crouch, bool relax);
+	godot::Dictionary sample() const;
+};
