@@ -15,4 +15,5 @@
   <enemy x="446" y="646" tox="0" toy="0" hea="100" hmax="100" team="1" side="-1" char="2" incar="-1" botaction="0" ondeath="-1"/>
   <enemy x="984" y="482" tox="0" toy="0" hea="100" hmax="100" team="1" side="-1" char="2" incar="-1" botaction="0" ondeath="-1"/>
   <gun x="245" y="596" model="gun_bfg" command="0" upg="3"/>
+  <gun x="165" y="626" model="gun_raygun" command="0" upg="3"/>
 </room>

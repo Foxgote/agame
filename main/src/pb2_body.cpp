@@ -45,6 +45,10 @@ double ground_brake(double speed, double fraction) {
 }
 // Point sweep against an expanded static box. The first entered face supplies the normal.
 double sweep(Vec p, Vec d, Box b, Vec &normal) {
+	// Most atom, link and droplet sweeps span only a few pixels of the room.
+	const Vec end = p + d;
+	if ((p.x < b.x && end.x < b.x) || (p.x > b.x + b.w && end.x > b.x + b.w) ||
+			(p.y < b.y && end.y < b.y) || (p.y > b.y + b.h && end.y > b.y + b.h)) return MISS;
 	double enter = -MISS, leave = MISS;
 	auto slab = [&](double origin, double motion, double lo, double hi, Vec axis) {
 		if (std::abs(motion) < 1e-12) {
@@ -137,9 +141,30 @@ JointPath around_box(const Atom &a, const Atom &b, Box box, JointPath direct) {
 }
 } //namespace
 
-double trace_box(Vec p, Vec d, Box b, double r) {
-	Vec normal;
-	return sweep(p, d, expanded(b, r), normal);
+double trace_box(Vec p, Vec d, Box b, double r, Vec *normal) {
+	Vec face;
+	double t = sweep(p, d, expanded(b, r), face);
+	if (normal) *normal = face;
+	return t;
+}
+SurfaceHit resolve_surface_hit(Vec point, Vec face, const Room &room, bool beam, Vec &velocity, double &power) {
+	const double normal_speed = velocity.dot(face);
+	const double tangent_speed = (velocity - face * normal_speed).length();
+	SurfaceHit outcome = SurfaceHit::pass;
+	if (beam) {
+		power *= .35;
+	} else if (normal_speed < 0 && -normal_speed < tangent_speed * .5) {
+		velocity -= face * (2 * normal_speed);
+		power *= .5;
+		outcome = SurfaceHit::bounce;
+	} else {
+		Vec probe = point + velocity * std::min(.816, .57 * power);
+		for (Box box : room) {
+			if (trace_box(probe, {}, box) == 0) return SurfaceHit::stop;
+		}
+		power *= .7;
+	}
+	return power < .4 ? SurfaceHit::stop : outcome;
 }
 double trace_circle(Vec p, Vec d, Vec center, double r) {
 	Vec offset = p - center;
@@ -163,7 +188,48 @@ Body::Body(Vec spawn) :
 	}
 }
 
+bool Body::linked(Bone a, Bone b) const {
+	if ((broken_groups & 1u) && ((a <= LEG2) != (b <= LEG2))) return false;
+	return detached == 0 || (!is_detached(a) && !is_detached(b)) || (a >= HEAD_START && b >= HEAD_START);
+}
+Vec Body::limb_origin(Bone limb) const {
+	if (is_detached(limb)) {
+		return loose_limbs[limb - LEG1].root.pos;
+	}
+	return atoms[limb <= LEG2 ? TOE : BODY].pos;
+}
+bool Body::sever(Bone bone, Vec launch) {
+	if (is_detached(bone) || bone == TOE || bone == BODY) {
+		return false;
+	}
+	if (bone >= HEAD_START) {
+		detached |= (1u << HEAD_START) | (1u << HEAD_END);
+		atoms[HEAD_START].velocity += launch * .85;
+		atoms[HEAD_END].velocity += launch;
+		hp = 0;
+		stability = -.5;
+	} else {
+		auto &part = loose_limbs[bone - LEG1];
+		part.root = atoms[bone <= LEG2 ? TOE : BODY];
+		part.root.radius = bone <= LEG2 ? 3.4 : 2.8;
+		part.root.stored = part.root.pos;
+		part.length = std::max(1.0, (part.root.pos - atoms[bone].pos).length());
+		detached |= 1u << bone;
+		part.root.velocity += launch * .8;
+		atoms[bone].velocity += launch;
+	}
+	return true;
+}
+double Body::feet_y() const {
+	if (is_detached(LEG1)) {
+		return is_detached(LEG2) ? atoms[TOE].pos.y : atoms[LEG2].pos.y;
+	}
+	return is_detached(LEG2) ? atoms[LEG1].pos.y : (atoms[LEG1].pos.y + atoms[LEG2].pos.y) * .5;
+}
 void Body::turn(Bone bone, Vec target, double strength) {
+	if (is_detached(bone)) {
+		return;
+	}
 	// TurnBone at GSPEED=GSPEED2=1.
 	if (strength > .5) {
 		strength = 1;
@@ -185,6 +251,9 @@ void Body::turn(Bone bone, Vec target, double strength) {
 void Body::chains(const Room &room) {
 	for (int pass = 0; pass < 4; ++pass) {
 		for (const Link &link : LINKS) {
+			if (!linked(link.a, link.b)) {
+				continue;
+			}
 			Atom &a = atoms[link.a], &b = atoms[link.b];
 			Vec difference = a.pos - b.pos;
 			double n = difference.length();
@@ -212,7 +281,7 @@ void Body::chains(const Room &room) {
 		bool stress = std::any_of(std::begin(LINKS), std::end(LINKS), [&](const Link &link) {
 			double n = (atoms[link.a].pos - atoms[link.b].pos).length();
 			double error = std::abs(n - link.length);
-			return link.damping == 1 && active(link, n) && error > 15 && error > link.length * .5;
+			return linked(link.a, link.b) && link.damping == 1 && active(link, n) && error > 15 && error > link.length * .5;
 		});
 		if (!stress) {
 			break;
@@ -223,10 +292,10 @@ void Body::chains(const Room &room) {
 void Body::integrate(const Room &room, bool predict) {
 	predicted = lite && predict;
 	const double step = lite ? 2 : tick_scale;
-	for (Atom &a : atoms) {
+	auto advance_atom = [&](Atom &a, bool attached) {
 		if (predicted) {
 			a.pos = a.stored + a.velocity;
-			continue;
+			return;
 		}
 		Vec start = a.pos;
 		a.stored = start;
@@ -277,9 +346,17 @@ void Body::integrate(const Room &room, bool predict) {
 			if (incoming > 3) {
 				++wall_hits;
 			}
-			if (stability < 0 && incoming > 18) {
+			if (attached && stability < 0 && incoming > 18) {
 				hp = std::max(0.0, hp - incoming * incoming * .05);
 			}
+		}
+	};
+	for (int i = 0; i < COUNT; ++i) {
+		advance_atom(atoms[i], !is_detached(i));
+	}
+	for (int i = LEG1; i <= ARM2; ++i) {
+		if (is_detached(i)) {
+			advance_atom(loose_limbs[i - LEG1].root, false);
 		}
 	}
 }
@@ -322,7 +399,7 @@ void Body::constrain_atom_motion(const Room &room) {
 	for (int pass = 0; pass < 12; ++pass) {
 		bool corrected = false;
 		for (const Link &link : LINKS) {
-			if (!link.attachment) {
+			if (!link.attachment || !linked(link.a, link.b)) {
 				continue;
 			}
 			Atom &a = atoms[link.a], &b = atoms[link.b];
@@ -353,6 +430,21 @@ void Body::constrain_atom_motion(const Room &room) {
 			break;
 		}
 	}
+	for (int i = LEG1; i <= ARM2; ++i) {
+		if (!is_detached(i)) {
+			continue;
+		}
+		auto &part = loose_limbs[i - LEG1];
+		Atom &tip = atoms[i];
+		Vec axis = tip.pos - part.root.pos;
+		Vec direction = axis.unit();
+		Vec adjustment = direction * ((axis.length() - part.length) * .5);
+		slide_atom(part.root, part.root.pos, part.root.pos + adjustment, room);
+		slide_atom(tip, tip.pos, tip.pos - adjustment, room);
+		Vec relative = direction * ((tip.velocity - part.root.velocity).dot(direction) * .5);
+		tip.velocity -= relative;
+		part.root.velocity += relative;
+	}
 	fit_limb_bends(solids);
 }
 
@@ -378,7 +470,7 @@ std::array<BodySegment, 11> Body::segments() const {
 	int n = 0;
 	for (Bone limb : { ARM1, ARM2, LEG1, LEG2 }) {
 		const bool leg = limb == LEG1 || limb == LEG2;
-		Vec start = atoms[leg ? TOE : BODY].pos, end = atoms[limb].pos;
+		Vec start = limb_origin(limb), end = atoms[limb].pos;
 		Vec axis = end - start;
 		double half = axis.length() * .5;
 		double length = leg ? 16 : 15;
@@ -389,8 +481,9 @@ std::array<BodySegment, 11> Body::segments() const {
 		result[n++] = { start, bend, radius, limb, anchor };
 		result[n++] = { bend, end, radius, limb, anchor };
 	}
-	result[n++] = { atoms[TOE].pos, atoms[BODY].pos, 6.5, BODY, TOE };
-	result[n++] = { atoms[BODY].pos, atoms[HEAD_START].pos, 5, BODY, HEAD_START };
+	const bool split = (broken_groups & 1u) != 0;
+	result[n++] = { atoms[TOE].pos, split ? atoms[TOE].pos : atoms[BODY].pos, split ? 0.0 : 6.5, BODY, TOE };
+	result[n++] = { atoms[BODY].pos, is_detached(HEAD_START) ? atoms[BODY].pos : atoms[HEAD_START].pos, is_detached(HEAD_START) ? 0.0 : 5.0, BODY, HEAD_START };
 	result[n++] = { atoms[HEAD_START].pos, atoms[HEAD_END].pos, 6, HEAD_END, HEAD_START };
 	return result;
 }
@@ -446,7 +539,11 @@ void Body::collide_connectors(const Room &room) {
 			return (a.pos - nearest).dot(a.pos - nearest) <= a.radius * a.radius;
 		};
 		for (const auto &s : bridges) {
-			Atom &anchor = atoms[s.anchor], &tip = atoms[s.limb];
+			if (s.radius <= 0) {
+				continue;
+			}
+			Atom &anchor = s.limb >= LEG1 && s.limb <= ARM2 && is_detached(s.limb) ? loose_limbs[s.limb - LEG1].root : atoms[s.anchor];
+			Atom &tip = atoms[s.limb];
 			if (touches(anchor) || touches(tip) || trace_box(s.from, s.to - s.from, box, s.radius) > 1) {
 				continue;
 			}
@@ -526,6 +623,19 @@ void collide_bodies(Body &first, Body &second) {
 	}
 }
 
+bool Body::supports_landing(const Box &box, double root_x) const {
+	// Within a leg length of either edge, the root alone cannot prove contact.
+	const double right = box.x + box.w;
+	if (root_x >= box.x + 31 && root_x <= right - 31) return true;
+	const BodySegment surface{{box.x, box.y}, {right, box.y}, 0, TOE, TOE};
+	for (Bone foot : {LEG1, LEG2}) {
+		const Atom &a = atoms[foot];
+		if (!is_detached(foot) && a.stored.y <= box.y + SKIN &&
+				trace_capsule(a.stored, a.pos - a.stored, surface, a.radius + SKIN) <= 1) return true;
+	}
+	return false;
+}
+
 void Body::collide_root(int index, int previous_support, double previous_y, const Room &room, const Controls &in) {
 	const Box &b = room[index];
 	double l = b.x - 10, r = b.x + b.w + 10, top = b.y + sit * 14, bottom = b.y + b.h + 82;
@@ -538,17 +648,19 @@ void Body::collide_root(int index, int previous_support, double previous_y, cons
 		r += std::max(0.0, velocity.x * 2);
 		top += std::min(0.0, velocity.y * 2);
 		bottom += std::max(0.0, velocity.y * 2);
-	} else if (!in.fall && velocity.y >= 0 && pos.y >= top &&
-			((index == previous_support && pos.y <= top + 2) || previous_y < top)) {
+	} else if (!in.fall && velocity.y >= 0 && pos.y >= top && index == previous_support && pos.y <= top + 2) {
 		// Low's last supported sample can precede the edge of its two-tick
 		// reach by a whole sample. Center the finer samples within that
 		// interval so the trailing foot supplies the same mean push-off.
 		double reach = 2 - .5 * (1 - tick_scale);
-		// A descending foot can also catch this lip on the step that
-		// crosses its top. Bound its reach by the 31 px leg length.
 		double trailing_foot = std::clamp(velocity.x * reach, -31.0, 31.0);
 		l += std::min(0.0, trailing_foot);
 		r += std::max(0.0, trailing_foot);
+	} else if (previous_support < 0 && velocity.y >= 0 && previous_y < top + 2 && pos.y >= top &&
+			pos.x >= b.x - 40 && pos.x <= b.x + b.w + 40 && supports_landing(b, pos.x)) {
+		// An actual foot may reach the lip even when the root hull misses it.
+		l = std::min(l, pos.x);
+		r = std::max(r, pos.x);
 	}
 	if (pos.x < l || pos.x > r || pos.y < top || pos.y > bottom) {
 		return;
@@ -563,6 +675,7 @@ void Body::collide_root(int index, int previous_support, double previous_y, cons
 				inward = { side_dir, 0 };
 			}
 		}
+		if (inward.y && tick_scale < 1 && previous_support < 0 && velocity.y >= 0 && !supports_landing(b, pos.x)) return;
 		if (inward.y && pos.y > top + 15) {
 			velocity.x *= .8;
 			++ledges;
@@ -591,10 +704,10 @@ void Body::collide_root(int index, int previous_support, double previous_y, cons
 	if (speed > 17) {
 		hp = std::max(0.0, hp - speed * speed * .1);
 		double damage = speed * speed * .05;
-		int limb = wall ? 0 : (inward.y < 0 ? 1 : 2);
-		limb_hp[limb] = std::max(0.0, limb_hp[limb] - damage);
+		Bone hit = wall ? BODY : (inward.y < 0 ? HEAD_END : LEG1);
+		damage_limb(hit, damage, atoms[hit].pos, velocity * .25);
 		if (wall) {
-			limb_hp[2] = std::max(0.0, limb_hp[2] - damage);
+			damage_limb(LEG1, damage, atoms[LEG1].pos, velocity * .25);
 		}
 	}
 	if (wall) {
@@ -774,6 +887,7 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 				Vec face;
 				double t = sweep(pos, travel, hull, face);
 				if (t > 0 && t < first) {
+					if (face.y < 0 && previous_support < 0 && !supports_landing(box, pos.x + t * travel.x)) continue;
 					first = t;
 				}
 			}
@@ -823,7 +937,7 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 		pose(in);
 	} else {
 		takeoff_remaining = 0;
-		pos = { atoms[TOE].pos.x, (atoms[LEG1].pos.y + atoms[LEG2].pos.y) * .5 };
+		pos = { atoms[TOE].pos.x, feet_y() };
 		velocity = atoms[TOE].velocity;
 		sit = 1;
 	}
@@ -874,7 +988,7 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 			atoms[i].velocity -= roll;
 		}
 	}
-	double recovery = (atoms[LEG1].pos.y + atoms[LEG2].pos.y) * .5 > atoms[BODY].pos.y - 70 ? 2 : 1;
+	double recovery = feet_y() > atoms[BODY].pos.y - 70 ? 2 : 1;
 	if (stability < 0 && !in.fall && atoms[TOE].velocity.length() < 4 * recovery) {
 		stability += .02 * tick_scale;
 		Vec hip = atoms[TOE].pos;
@@ -888,18 +1002,18 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 		}
 		for (int i : { LEG1, LEG2, ARM1, ARM2, TOE }) {
 			const Atom &a = atoms[i];
-			if (!solid(a.pos + Vec{ 0, a.radius + 5 }, room)) {
+			if (is_detached(i) || !solid(a.pos + Vec{ 0, a.radius + 5 }, room)) {
 				continue;
 			}
 			for (int j : { TOE, BODY }) {
 				atoms[j].velocity.y -= .5 * tick_scale;
 			}
 			for (int j : { ARM1, HEAD_START, HEAD_END }) {
-				atoms[j].velocity.y -= tick_scale;
+				if (!is_detached(j)) atoms[j].velocity.y -= tick_scale;
 			}
-			atoms[ARM2].velocity.y += tick_scale;
-			atoms[LEG1].velocity += Vec{ -.3, .5 } * tick_scale;
-			atoms[LEG2].velocity += Vec{ .3, .5 } * tick_scale;
+			if (!is_detached(ARM2)) atoms[ARM2].velocity.y += tick_scale;
+			if (!is_detached(LEG1)) atoms[LEG1].velocity += Vec{ -.3, .5 } * tick_scale;
+			if (!is_detached(LEG2)) atoms[LEG2].velocity += Vec{ .3, .5 } * tick_scale;
 			break;
 		}
 	} else if (stability >= 0 && stability < 1) {
@@ -908,20 +1022,65 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 	stability = std::clamp(stability, -.5, 1.0);
 }
 
+int Body::damage_group(int bone) {
+	if (bone >= HEAD_START) return 1;
+	if (bone == LEG1 || bone == LEG2) return 2;
+	if (bone == ARM1 || bone == ARM2) return 3;
+	return 0;
+}
+void Body::damage_limb(Bone bone, double loss, Vec point, Vec kick, double bullet_power, Flow flow) {
+	const int group = damage_group(bone);
+	limb_hp[group] = std::max(0.0, limb_hp[group] - loss);
+	if (!track_wounds || loss <= 0) return;
+	if (bullet_power > 0) {
+		if (group == 0) blood[BODY] += bullet_power * 2;
+		if (group == 1) blood[HEAD_START] += bullet_power * 4;
+		if (group == 2) {
+			blood[LEG1] += bullet_power * 2;
+			blood[LEG2] += bullet_power * 2;
+		}
+		if (group == 3) {
+			blood[ARM1] += bullet_power * 2;
+			blood[ARM2] += bullet_power * 2;
+		}
+	}
+	const unsigned flag = 1u << group;
+	const bool broke = limb_hp[group] <= 0 && !(broken_groups & flag);
+	if (broke) {
+		broken_groups |= flag;
+		if (group == 0) {
+			hp = 0;
+			stability = -.5;
+			atoms[BODY].velocity += kick;
+		} else if (group == 1) {
+			sever(HEAD_END, kick);
+		} else {
+			sever(group == 2 ? LEG1 : ARM1, kick);
+			sever(group == 2 ? LEG2 : ARM2, kick);
+		}
+	}
+	wounds.push_back({ bone, point, kick.unit(), loss, broke, flow });
+}
 void Body::hit(int bone, Vec impact, Vec bullet_velocity, double power, double knockback, const Room &room) {
 	++shot_hits;
 	last_hit = bone;
 	last_impact = impact;
-	int group = bone >= HEAD_START ? 1 : (bone == LEG1 || bone == LEG2 ? 2 : (bone == ARM1 || bone == ARM2 ? 3 : 0));
+	int group = damage_group(bone);
 	const double damage[] = { 27, 55, 30, 20 }, destabilize[] = { .1, .19, .15, .05 };
 	Vec step = bullet_velocity * (std::sqrt(power) * .1);
-	if (hp > 0) {
+	if (is_detached(bone)) {
+		atoms[bone].velocity += step * knockback;
+		return;
+	}
+	const bool was_alive = hp > 0;
+	if (was_alive) {
 		velocity += step * (.66 * knockback);
 	}
 	hp = std::max(0.0, hp - power * damage[group]);
-	limb_hp[group] = std::max(0.0, limb_hp[group] - power * 25);
 	stability -= power * destabilize[group];
-	for (Atom &a : atoms) {
+	for (int i = 0; i < COUNT; ++i) {
+		if (is_detached(i)) continue;
+		Atom &a = atoms[i];
 		Vec distance = a.pos - impact;
 		if (distance.dot(distance) >= 900) {
 			continue;
@@ -931,11 +1090,16 @@ void Body::hit(int bone, Vec impact, Vec bullet_velocity, double power, double k
 			a.pos += step;
 		}
 	}
+	double amount = power * (group == 1 ? 5 : 2);
+	if (was_alive) amount = std::min(7.0, amount);
+	damage_limb(static_cast<Bone>(bone), power * 25, impact, bullet_velocity.unit() * (8 * power), power,
+			{bullet_velocity * (std::sqrt(power) * .5), amount, 1});
 	if (hp <= 0) {
 		stability = -.5;
 	}
 }
-void Body::blast(Vec origin, double radius, double power, double damage, const Room &room) {
+bool Body::blast(Vec origin, double radius, double power, double damage, const Room &room) {
+	bool damaged = false;
 	for (int i = 0; i < COUNT; ++i) {
 		Atom &a = atoms[i];
 		Vec offset = a.pos - origin;
@@ -948,16 +1112,18 @@ void Body::blast(Vec origin, double radius, double power, double damage, const R
 		}
 		double wave = power * std::sqrt((radius - distance) / radius) / distance;
 		Vec impulse = offset * (wave / std::max(5.0, std::sqrt(a.radius)));
-		velocity += impulse;
 		a.velocity += impulse * 7;
+		if (is_detached(i)) continue;
+		velocity += impulse;
 		stability -= power * .025;
 		// PB2's wave deals hit-point damage on torso, feet and head-end material atoms.
 		if (wave < radius * .75 && (i == TOE || i == BODY || i == HEAD_END || i == LEG1 || i == LEG2)) {
-			int limb = i == HEAD_END ? 1 : (i == LEG1 || i == LEG2 ? 2 : 0);
+			damaged = true;
 			double loss = std::max(.1, damage / 6);
 			hp = std::max(0.0, hp - loss);
-			limb_hp[limb] = std::max(0.0, limb_hp[limb] - loss);
+			damage_limb(static_cast<Bone>(i), loss, a.pos, impulse * 7, 0, {offset * (wave * 7), 2, std::min(1.0, damage / 50)});
 		}
 	}
+	return damaged;
 }
 } // namespace pb2

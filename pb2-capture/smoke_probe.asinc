@@ -2,8 +2,20 @@
 private var requested:Boolean;
 private var probeTicks:int;
 private var settled:int;
+private var menuSince:int = -1;
+private var selectedAt:int = -1;
 private var lastReport:String;
 private var journal:flash.net.SharedObject;
+
+private function visibleButton(name:String):Sprite
+{
+   var b:Sprite = controls.getChildByName(name) as Sprite;
+   if (!b || !controls.visible || b.stage != host) throw new Error(name + " button is missing");
+   var point:Point = b.localToGlobal(new Point(20, 10));
+   var hits:Array = host.getObjectsUnderPoint(point);
+   if (!hits.length || !b.contains(hits[hits.length - 1])) throw new Error(name + " button is covered");
+   return b;
+}
 
 private function probe(e:Event):void
 {
@@ -18,11 +30,28 @@ private function probe(e:Event):void
          game.conti.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN));
       else if (label == "intro" && game.CACHED_MAPS) game.gotoAndStop("menu");
       else if (label == "menu") {
-         game.gotoAndStop("difch");
+         if (chamber) {
+            if (menuSince < 0) menuSince = getTimer();
+            if (getTimer() - menuSince < 1600) return;
+            if (selectedAt >= 0) {
+               if (getTimer() - selectedAt > 2000) throw new Error("Selector stayed on menu: " + statusField.text);
+               return;
+            }
+            var selector:Sprite = visibleButton("Switchyard");
+            selectedAt = getTimer();
+            if (filename.indexOf("shortcut") >= 0) {
+               host.dispatchEvent(new KeyboardEvent(KeyboardEvent.KEY_UP, true, false, 0, Keyboard.F8));
+               if (controls.visible) throw new Error("F8 did not hide toolbar with stage focus");
+               host.dispatchEvent(new KeyboardEvent(KeyboardEvent.KEY_UP, true, false, 0, Keyboard.F7));
+               game.dispatchEvent(new KeyboardEvent(KeyboardEvent.KEY_UP, true, false, 0, Keyboard.F8));
+               if (!controls.visible) throw new Error("F8 did not restore toolbar with game focus");
+            } else selector.dispatchEvent(new MouseEvent(MouseEvent.CLICK, true));
+         } else game.gotoAndStop("difch");
       } else if (label == "difch" && !requested) {
+         if (chamber && (selectedAt < 0 || game.CUR_CUSTOM_MAP != "Switchyard" || !game.FORCE_CUSTOM_MAP))
+            throw new Error("Difficulty screen lost Switchyard selection");
          requested = true;
          game.CMPG_THIS_LEVEL = filename.indexOf("c1a") >= 0 ? 1 : 0;
-         if (chamber) openSwitchyard();
          if (game.CMPG_THIS_LEVEL == 1 && !chamber) game.GotoMap("c1a");
          else game.dif_normal.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
       } else if (label == "gaming" && !recording && playerIndex() >= 0 && game.fps_delta > 0 && !game.firstframe) {
@@ -31,16 +60,47 @@ private function probe(e:Event):void
       }
       if (chamber && recording) game.key_up = frame == 4 || (frame >= 34 && frame <= 44);
       if (frame >= (chamber ? 86 : 32)) {
+         host.removeEventListener(Event.EXIT_FRAME, probe);
          stopCapture();
          var lines:Array = buffer.toString().split("\n");
          var result:Object = {session:JSON.parse(lines[0]), boxes:JSON.parse(lines[1]).boxes.length,
             first:JSON.parse(lines[2]), last:JSON.parse(lines[lines.length-2]), requested:requested, movie:filename};
          if (chamber) {
+            visibleButton("Record");
             var hasBNG:Boolean = false;
+            var hasRay:Boolean = false;
             for each (var gun:Object in game.guns) {
                if (gun && gun.wep == 7 && gun.stat_bullets == 10 && gun.stat_power == 4) hasBNG = true;
+               if (gun && gun.wep == 9 && gun.stat_bullets == 6 && gun.stat_count == 4 &&
+                   Math.abs(gun.stat_power - 2.1) < 0.0001) {
+                  hasRay = true;
+                  result.ray_specs = {frames:gun.totalFrames, animation_speed:gun.speed_multiplier,
+                     speed:game.pspeed, speed_scale:gun.custom_speed, life:game.maxbulletlife,
+                     projectile_class:gun.stat_class, spread:gun.stat_averange};
+               }
             }
             if (!hasBNG) throw new Error("Missing Switchyard CS-BNG");
+            if (!hasRay) throw new Error("Missing upgraded Switchyard ray gun");
+            // Measure a single hit after the last recorded frame, before other pellets or a bleed tick.
+            var dummyID:int = playerIndex() == 0 ? 1 : 0;
+            var dummy:Object = game.mens[dummyID];
+            var anchor:int = dummy.b_body;
+            var hpBefore:Number = dummy.hea;
+            var limbBefore:Number = dummy.hp_body;
+            var bloodBefore:Number = game.ablood[anchor];
+            game.ApplyLimbDamageToPlayer(dummy, dummyID, "body", playerIndex(), 2.1, 1, 6,
+               game.ax[anchor], game.ay[anchor], 60, 0, 0, "gun_raygun", true, true, false, anchor, true);
+            result.torso_hit = [hpBefore - dummy.hea, limbBefore - dummy.hp_body, game.ablood[anchor] - bloodBefore];
+            var oldBloodSetting:Boolean = game.VIOLENCE;
+            var firstEffect:int = game.nextef;
+            game.VIOLENCE = true;
+            game.effcolor = dummyID;
+            var shooter:Object = game.mens[playerIndex()];
+            game.FlowAt(shooter.x, shooter.y - 35, 0, 8, 0, 1);
+            game.VIOLENCE = oldBloodSetting;
+            result.flow_types = [];
+            for (var ei:int = firstEffect; ei != game.nextef; ei = (ei + 1) % game.maxef)
+               result.flow_types.push(game.ef[ei].typ);
             result.trajectory = [];
             for (var i:int = 2; i < lines.length - 1; ++i) {
                var f:Object = JSON.parse(lines[i]);

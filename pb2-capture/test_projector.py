@@ -14,8 +14,9 @@ LOCAL = Path(os.environ["APPDATA"])
 SOL_ROOT = LOCAL / "Macromedia/Flash Player/#SharedObjects"
 
 
-def check_level(source, player, level, samples):
-    name = f"probe-{level}-{uuid4().hex[:10]}.swf"
+def check_level(source, player, level, samples, shortcut=False):
+    route = "-shortcut" if shortcut else ""
+    name = f"probe-{level}{route}-{uuid4().hex[:10]}.swf"
     movie = ROOT / "bin" / name
     build(source, ROOT / "bin/pb2-capture-probe.swf", movie)
     # Flash's local SharedObjects are private to each generated movie path.
@@ -57,12 +58,21 @@ def check_level(source, player, level, samples):
     bones = {"body", "toe", "arm1", "arm2", "leg1", "leg2", "head_start", "head_end"}
     for actor in last["actors"]:
         assert actor["atoms"].keys() == bones and len({a["id"] for a in actor["atoms"].values()}) == 8
-        assert all(isinstance(a[k], (int, float)) for a in actor["atoms"].values() for k in ("x","y","vx","vy","radius"))
+        assert all(isinstance(a[k], (int, float)) for a in actor["atoms"].values() for k in ("x","y","vx","vy","radius","blood"))
     if level != "c0a":
         player_team = next(a["team"] for a in last["actors"] if a["id"] == last["player_id"])
         assert any(a["team"] != player_team for a in last["actors"]), "Expected an enemy rig"
     if level == "Switchyard":
         assert sample["session"]["lite_physics"] and last["timing"]["lite_physics"]
+        assert all(set(a["broken"]) == {"body", "head", "arms", "legs"} for a in last["actors"])
+        spec = sample["ray_specs"]
+        assert (spec["frames"], spec["animation_speed"], spec["projectile_class"], spec["speed"], spec["life"]) == (55, 1, 0, 60, 30)
+        assert abs(spec["spread"] - .15) < .0001
+        measured = sample["torso_hit"]
+        print(f"Switchyard armor {[a['armor'] for a in first['actors']]}, one blood unit {sample['flow_types']}")
+        assert sample["flow_types"] == [1, 1, 1, 5], sample["flow_types"]
+        print(f"Original upgraded torso pellet: HP loss {measured[0]:.2f}, regional loss {measured[1]:.2f}, blood added {measured[2]:.2f}")
+        assert all(abs(value - expected) < .001 for value, expected in zip(measured, [56.7, 52.5, 4.2])), measured
         jump = sample["trajectory"]
         tap = jump[:30]
         launch = next(row for row in tap if row[3] == -10)
@@ -95,3 +105,4 @@ if __name__ == "__main__":
     subprocess.run(["powershell", "-NoProfile", "-File", str(ROOT / "build.ps1"), "-SmokeTest"], check=True)
     for level in ("c0a", "c1a", "Switchyard"):
         check_level(args.game, args.player, level, args.samples)
+    check_level(args.game, args.player, "Switchyard", None, shortcut=True)

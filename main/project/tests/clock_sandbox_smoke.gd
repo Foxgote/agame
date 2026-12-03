@@ -170,7 +170,7 @@ func run() -> void:
 				check(false, "complete CSV row")
 				break
 			check(row[header.find("physics_hz")] == "120", "capture identifies its clock")
-			check(row[header.find("movement_revision")] == "3", "capture identifies its movement tuning")
+			check(row[header.find("movement_revision")] == "4", "capture identifies its movement tuning")
 			times[row[header.find("seconds")]] = true
 			row_count += 1
 		check(row_count == 4 * 3 * 8 and times.size() == 4, "one sample per actor and atom per step")

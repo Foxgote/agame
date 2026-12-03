@@ -76,16 +76,84 @@ static void descending_ledge() {
 		if (!b.stand) {
 			++air_steps;
 		} else if (air_steps) {
-			require(std::abs(b.pos.y - 555) < .01, "missed the middle platform on the way down");
-			require(air_steps >= 75 && air_steps <= 81, "96 px descent changed duration");
+			std::cout << "First descent lands at " << b.pos.x << ", " << b.pos.y << " after " << air_steps << " ticks\n";
+			require(b.pos.y > 600, "run-off caught the middle platform across a visible gap");
 			return;
 		}
 	}
 	require(false, "run-off never landed");
 }
 
+static void descending_foot_contact() {
+	const Room room{{330, 554, 120, 18}};
+	const Controls input{};
+	Body distant({8000, 8000});
+	auto replay = [&](Vec root, double vx, Vec left, Vec right, bool detached) {
+		Body b(root);
+		b.lite = false;
+		b.tick_scale = .25;
+		b.velocity = {vx, 9.75};
+		if (detached) b.sever(LEG2, {});
+		b.atoms[LEG1].pos = b.atoms[LEG1].stored = left;
+		b.atoms[LEG2].pos = b.atoms[LEG2].stored = right;
+		b.control(input, room, {&distant, &distant});
+		return b;
+	};
+	// Last airborne sample before the false grounding in each December 3 capture.
+	const auto first = replay({310.774591, 552.84375}, -8.786164, {286.768932, 540.800447}, {293.887878, 543.154963}, false);
+	const auto second = replay({311.474197, 552.84375}, -8.786164, {287.47529, 540.935516}, {294.506248, 543.190631}, false);
+	require(!first.stand && !second.stand && first.velocity.y > 9.75 && second.velocity.y > 9.75,
+			"an empty platform lip arrested descent");
+	const Vec sole{331, 548};
+	require(replay({323, 552.84375}, -8, {300, 541}, sole, false).stand, "attached trailing foot missed the top");
+	require(!replay({323, 552.84375}, -8, {300, 541}, sole, true).stand, "a severed foot grounded its former owner");
+}
+
+static void range_damage() {
+	Body target;
+	target.track_wounds = true;
+	target.hit(BODY, target.atoms[BODY].pos, {60, 0}, 2.1, 1, {});
+	require(std::abs(target.hp - 43.3) < .001 && std::abs(target.limb_hp[0] - 7.5) < .001 &&
+			std::abs(target.blood[BODY] - 4.2) < .001, "single upgraded torso pellet differs from the Flash measurement");
+	Body arm;
+	Body upgraded;
+	upgraded.track_wounds = true;
+	upgraded.hit(ARM1, upgraded.atoms[ARM1].pos, {60, 0}, 2.1, 1, {});
+	require(upgraded.is_detached(ARM1) && upgraded.is_detached(ARM2) && std::abs(upgraded.hp - 58) < .001,
+			"arm region can break with positive main health");
+	arm.track_wounds = true;
+	for (int i = 0; i < 2; ++i) arm.hit(ARM1, arm.atoms[ARM1].pos, {60, 0}, .6, 1, {});
+	require(!arm.is_detached(ARM1) && arm.limb_hp[3] == 10, "weak hits must accumulate before separation");
+	arm.hit(ARM1, arm.atoms[ARM1].pos, {60, 0}, .6, 1, {});
+	require(arm.is_detached(ARM1) && arm.is_detached(ARM2) && arm.wounds.back().broke, "third weak hit must break the region");
+	require(std::abs(arm.blood[ARM1] - 3.6) < .001 && arm.blood[ARM1] == arm.blood[ARM2], "arm wounds must bleed on both arm atoms");
+	Body blast;
+	blast.track_wounds = true;
+	blast.blast({22, -30}, 176, 12, 140, {});
+	blast.blast({22, -30}, 176, 12, 140, {});
+	require(blast.shot_hits == 0 && blast.broken_groups != 0, "BNG splash alone must break a region");
+}
+
+static void penetration() {
+	Vec velocity{60, 0};
+	double power = 2.1;
+	Room thin{{100, 0, 18, 80}};
+	require(resolve_surface_hit({100, 40}, {-1, 0}, thin, false, velocity, power) == SurfaceHit::pass &&
+			std::abs(power - 1.47) < 1e-6, "ray passes a thin platform at reduced power");
+	power = 2.1;
+	Room thick{{100, 0, 80, 80}};
+	require(resolve_surface_hit({100, 40}, {-1, 0}, thick, false, velocity, power) == SurfaceHit::stop, "thick cover stops a ray");
+	velocity = {10, 55};
+	require(resolve_surface_hit({100, 40}, {-1, 0}, thick, false, velocity, power) == SurfaceHit::bounce &&
+			velocity.x == -10 && velocity.y == 55 && power == 1.05, "graze reflects the incoming velocity");
+	power = .5;
+	require(resolve_surface_hit({100, 40}, {-1, 0}, thin, true, velocity, power) == SurfaceHit::stop, "beam falls below cutoff at a wall");
+}
 int main() {
+	penetration();
+	range_damage();
 	snagged_hand();
 	descending_ledge();
+	descending_foot_contact();
 	std::cout << "Platform contact checks passed\n";
 }

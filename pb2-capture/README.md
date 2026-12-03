@@ -12,11 +12,11 @@ The old launcher hosted the game over HTTP in a child loader, changed its update
 
 ## Record a take
 
-1. Click through PB2's intro and start a campaign level normally. To compare against Godot, click **Switchyard** on the main menu or difficulty screen and choose a difficulty. Both games read the same room and spawn coordinates.
+1. Click through PB2's intro. At the main menu or difficulty screen, click **Switchyard** in the recorder bar or press **F7**, then choose **Normal** for the comparison. The shortcut also works when the bar is hidden. Both games read the same room and spawn coordinates.
 2. Once you can play, click **Record**. **F8** hides or restores the recorder bar.
 3. Click **Stop**, then **Save JSONL**. Saving opens the projector's native file picker. Cancelling keeps the take in memory for another save attempt. Leaving the map, reaching 18,000 frames or reaching 64 MiB stops sampling.
 
-The recorder stores data locally in memory until saved. Switchyard selects Low physics and starts the player unarmed. A fully upgraded CS-BNG sits on the first step to the right. The Godot room starts Milky with a pistol and two stationary targets. Select blades in Godot for the unarmed comparison or press 7 for the cannon.
+The recorder stores data locally in memory until saved. Switchyard selects Low physics and starts the player unarmed. The original Ray Gun C-01y sits on the floor just right of spawn. The CS-BNG sits on the first step. Both pickups use upgrade 3. Use slot 9 for the ray gun or 7 for the BNG after pickup. Choose Normal for comparison with the Godot Ray Gun Range. Its CSV records each atom's blood amount, the four region-break flags and the weapon setting. Flash JSONL records the same blood and region state plus the equipped gun's pellet power and count.
 
 ## Read a capture
 

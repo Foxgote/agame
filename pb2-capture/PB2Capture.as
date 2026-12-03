@@ -9,6 +9,8 @@ package
    import flash.events.KeyboardEvent;
    import flash.events.MouseEvent;
    import flash.events.SecurityErrorEvent;
+   import flash.geom.Point;
+   import flash.ui.Keyboard;
    import flash.net.FileReference;
    import flash.text.TextField;
    import flash.text.TextFormat;
@@ -48,7 +50,7 @@ package
          installed = true;
          host = stage;
          game = root;
-         host.addChild(controls);
+         game.addChild(controls);
          button("Record", 0, 58, startCapture);
          button("Stop", 60, 46, stopCapture);
          button("Save JSONL", 108, 83, saveCapture);
@@ -63,10 +65,13 @@ package
          host.addEventListener(Event.EXIT_FRAME, sample, false, -100);
          host.addEventListener(KeyboardEvent.KEY_DOWN, keyboard, true);
          host.addEventListener(KeyboardEvent.KEY_UP, keyboard, true);
+         // PB2 sometimes gives the stage itself keyboard focus.
+         host.addEventListener(KeyboardEvent.KEY_DOWN, stageKeyboard);
+         host.addEventListener(KeyboardEvent.KEY_UP, stageKeyboard);
          host.addEventListener(MouseEvent.MOUSE_DOWN, mouse, true);
          host.addEventListener(MouseEvent.MOUSE_UP, mouse, true);
          host.addEventListener(Event.DEACTIVATE, function(e:Event):void { mouseHeld = false; });
-         status("Enter a campaign level. F8 hides this bar.");
+         status("Switchyard: click or press F7 at the menu. F8 hides this bar.");
          CONFIG::smoke {
             host.addEventListener(Event.EXIT_FRAME, probe);
          }
@@ -86,6 +91,7 @@ package
       private function button(text:String, x:int, width:int, action:Function):void
       {
          var b:Sprite = new Sprite();
+         b.name = text;
          b.x = x;
          b.buttonMode = true;
          b.mouseChildren = false;
@@ -140,7 +146,7 @@ package
          visibleRounds = {};
          recording = true;
          append({type:"session", format:"pb2-telemetry-v2", game_version:game.GAME_VERSION_SIMPLE,
-            map:captureMap, frame_rate:host.frameRate, lite_physics:game.GET_LITE_PHYS(), started_at:new Date().toString(),
+            map:captureMap, frame_rate:host.frameRate, lite_physics:game.GET_LITE_PHYS(), blood_effects:game.VIOLENCE, started_at:new Date().toString(),
             units:"PB2 world units and native velocity", flash_start_ms:startTime, sample_phase:"exit_frame"});
          var terrain:Array = [];
          for (var i:int = 0; i < int(game.boxestotal); ++i)
@@ -182,7 +188,7 @@ package
          return {id:int(index), x:game.ax[index], y:game.ay[index], vx:game.atox[index], vy:game.atoy[index],
             previous_x:game.lax[index], previous_y:game.lay[index], radius:game.arad[index],
             active:game.aio[index], contact:game.acollided[index] == null ? null : game.acollided[index],
-            in_water:game.ainwater[index]};
+            in_water:game.ainwater[index], blood:game.ablood[index]};
       }
 
       private function actor(a:Object, id:int):Object
@@ -191,18 +197,24 @@ package
          var gun:Object = a.curwea >= 0 && game.guns ? game.guns[a.curwea] : null;
          for each (var name:String in BONES) atoms[name] = atom(a["b_" + name]);
          return {id:id, is_player:a.isplayer, team:a.team, active:a.io, x:a.x, y:a.y, vx:a.tox, vy:a.toy,
-            health:a.hea, max_health:a.hmax, dead:a.dead, dying:a.dying, stability:a.stability,
+            health:a.hea, max_health:a.hmax, dead:a.dead, dying:a.dying, stability:a.stability, armor:a.armored,
             grounded:a.stand, crouch:a.sit, side:a.side, aim_x:a.tarx, aim_y:a.tary, angle:a.ang,
             weapon:a.curwea, weapon_model:gun ? gun.model : null, move_x:a.act_movex, move_y:a.act_movey, fire:a.act_fire, boost:a.boost,
             in_water:a.inwater, vehicle:a.incar, hunt:a.hunt, bot_action:a.botaction,
             last_hit_limb:a.lastshot, last_hit_by:a.lastshotby, last_hit_weapon:a.lastshotbygun,
             last_hit_flash_ms:a.whenlastshot,
             limb_hp:{head:a.hp_head, body:a.hp_body, legs:a.hp_legs, arms:a.hp_arms},
-            broken_atom_ids:[a.b_brk1, a.b_brk2], atoms:atoms};
+            broken:{head:a.brk_head, body:a.brk_body, legs:a.brk_legs, arms:a.brk_arms},
+            weapon_upgrade:gun ? gun.upg : null, pellet_power:gun ? gun.stat_power : null,
+            pellet_count:gun ? gun.stat_count : null, broken_atom_ids:[a.b_brk1, a.b_brk2], atoms:atoms};
       }
 
       private function sample(e:Event):void
       {
+         // The game adds menu and level clips above the timeline as it navigates.
+         if (controls.parent != game) game.addChild(controls);
+         else if (controls.visible && game.getChildIndex(controls) != game.numChildren - 1)
+            game.setChildIndex(controls, game.numChildren - 1);
          if (!recording) return;
          if (game.currentLabel != "gaming" || String(game.CUR_LOADING) != captureMap || !game.mens)
          { stopCapture(); return; }
@@ -235,10 +247,18 @@ package
          else if (frame % 30 == 0) status("Recording " + frame + " frames, " + actors.length + " actors.");
       }
 
+      private function stageKeyboard(e:KeyboardEvent):void
+      {
+         if (e.target == host) keyboard(e);
+      }
+
       private function keyboard(e:KeyboardEvent):void
       {
-         if (e.keyCode == 119) {
-            if (e.type == KeyboardEvent.KEY_UP) controls.visible = !controls.visible;
+         if (e.keyCode == Keyboard.F7 || e.keyCode == Keyboard.F8) {
+            if (e.type == KeyboardEvent.KEY_UP) {
+               if (e.keyCode == Keyboard.F8) controls.visible = !controls.visible;
+               else openSwitchyard();
+            }
             return;
          }
          if (recording) append({type:"input", device:"keyboard", action:e.type == KeyboardEvent.KEY_DOWN ? "down" : "up",

@@ -59,6 +59,22 @@ struct Controls {
 	double grip = .6;
 };
 struct Body {
+	struct Flow {
+		Vec velocity;
+		double amount;
+		double chance;
+	};
+	struct Wound {
+		Bone bone;
+		Vec position, direction;
+		double damage;
+		bool broke;
+		Flow flow;
+	};
+	bool track_wounds = false;
+	unsigned broken_groups = 0;
+	std::array<double, COUNT> blood{};
+	std::vector<Wound> wounds;
 	std::array<Atom, COUNT> atoms{};
 	Vec pos, velocity, aim{ 1, 0 };
 	double hp = 100, max_hp = 100, stability = 1, sit = 0, phase = 0, idle_time = 0, melee_phase = 0, boost = 0, side = 1;
@@ -70,6 +86,12 @@ struct Body {
 	int connector_contacts = 0;
 	int wall_hits = 0, kicks = 0, ledges = 0, shot_hits = 0;
 	int last_hit = -1;
+	unsigned detached = 0;
+	bool is_detached(int bone) const { return (detached & (1u << bone)) != 0; }
+	bool sever(Bone bone, Vec launch);
+	Vec limb_origin(Bone limb) const;
+	static int damage_group(int bone);
+	void damage_limb(Bone bone, double loss, Vec point, Vec kick, double bullet_power = 0, Flow flow = {{}, 0, 0});
 	bool last_hit_connector = false;
 	Vec last_impact;
 	explicit Body(Vec spawn = {});
@@ -79,10 +101,18 @@ struct Body {
 	std::array<BodySegment, 11> segments() const;
 	void control(const Controls &input, const Room &room, const std::array<Body *, 2> &neighbors);
 	void hit(int bone, Vec point, Vec bullet_velocity, double power, double knockback, const Room &room);
-	void blast(Vec origin, double radius, double power, double damage, const Room &room);
+	bool blast(Vec origin, double radius, double power, double damage, const Room &room);
 	void turn(Bone bone, Vec target, double strength);
 
 private:
+	struct LooseLimb {
+		Atom root{};
+		double length = 0;
+	};
+	std::array<LooseLimb, 4> loose_limbs{};
+	bool linked(Bone a, Bone b) const;
+	double feet_y() const;
+	bool supports_landing(const Box &box, double root_x) const;
 	// The Low reference pushes off the floor across two 30 Hz samples.
 	// The clock scene sweeps the extension between those samples at 120 Hz.
 	double takeoff_remaining = 0, takeoff_speed = 0;
@@ -95,7 +125,9 @@ private:
 	std::array<double, 4> bend_scale{ 1, 1, 1, 1 };
 };
 void collide_bodies(Body &first, Body &second);
-double trace_box(Vec start, Vec delta, Box box, double radius = 0);
+double trace_box(Vec start, Vec delta, Box box, double radius = 0, Vec *normal = nullptr);
+enum class SurfaceHit { stop, pass, bounce };
+SurfaceHit resolve_surface_hit(Vec point, Vec face, const Room &room, bool beam, Vec &velocity, double &power);
 double trace_circle(Vec start, Vec delta, Vec center, double radius);
 double trace_capsule(Vec start, Vec delta, const BodySegment &segment, double radius);
 
