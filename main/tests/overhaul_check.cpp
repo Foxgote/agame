@@ -109,6 +109,102 @@ void vectors_and_perf() {
 			  << " us, worst " << times.back() << " us, max bone error " << peak_error << " px\n";
 }
 
+void backflip_to_walk(int hz) {
+	const std::vector<Surface> floor{ { { -4000, 650 }, { 4000, 650 } } };
+	const Vec gravity{ 0, 450 };
+	const double dt = 1.0 / hz, tau = 2 * std::acos(-1.0);
+	const double release = .075 + (hz == 120 ? .24 : .30);
+	Body body(humanoid());
+	body.reset({ 0, 610 });
+	for (int i = 0; i < 2 * hz; ++i) body.step(dt, gravity, floor, {});
+	double previous_angle = body.state().orientation, rotation = 0, landing_rotation = 0;
+	int walking_ticks = 0;
+	bool airborne = false, landed = false;
+	double walked_at = 0;
+	for (int i = 0; i < 2 * hz; ++i) {
+		const double t = i * dt;
+		const bool relax = t >= .075 && t < release;
+		const Vec previous_center = body.state().center;
+		body.step(dt, gravity, floor, { relax ? -1.0 : double(t > release), i < hz/3, false, relax });
+		const auto &state = body.state();
+		check((state.center - previous_center).length() < 420 * dt, "continuous center during flip and recovery");
+		rotation += std::remainder(state.orientation - previous_angle, tau);
+		previous_angle = state.orientation;
+		if (!state.supported) airborne = true;
+		if (airborne && state.supported && !landed) {
+			landed = true;
+			landing_rotation = rotation;
+		}
+		const auto &rig = body.rig();
+		const bool upright = body.particles()[rig.hip].p.y - body.particles()[rig.chest].p.y > 13;
+		walking_ticks = landed && state.supported && upright && state.velocity.x > 65 ? walking_ticks + 1 : 0;
+		if (walking_ticks == 5) {
+			walked_at = (i + 1) * dt;
+			break;
+		}
+	}
+	check(landing_rotation <= -tau && walked_at > 0 && walked_at < 1.6, "full airborne backflip into sustained forward walking");
+	std::cout << hz << " Hz backflip: " << -landing_rotation * 360 / tau << " deg by boot contact, walking at " << walked_at << " s\n";
+}
+
+void hand_plant_checks(int hz) {
+	const double dt = 1.0 / hz;
+	const Input grip{ 0, false, false, false, true };
+	std::vector<Surface> ledge{ { { 12, -12 }, { 25, -12 }, {}, true } };
+	Rig rotated = humanoid();
+	for (auto &p : rotated.points) p.rest = p.rest.perp();
+	const std::vector<Surface> wall{ { ledge[0].a.perp(), ledge[0].b.perp(), {}, true } };
+	Body body(humanoid());
+	Body sideways(rotated);
+	body.impulse({ 0, 40 });
+	sideways.impulse({ -40, 0 });
+	bool palm_contact = false, reached = false;
+	for (int i = 0; i < hz && !body.hand_plant().attached; ++i) {
+		std::array<bool, 2> touching{};
+		for (int a = 0; a < int(touching.size()); ++a) {
+			touching[a] = body.contacts()[body.rig().arms[a].hand].count > 0;
+		}
+		body.step(dt, {}, ledge, grip);
+		sideways.step(dt, {}, wall, grip);
+		const auto &plant = body.hand_plant();
+		check(plant.attached == sideways.hand_plant().attached && (body.state().center.perp() - sideways.state().center).length() < .01,
+				"rotating the rig and ledge preserves palm acquisition");
+		if (plant.attached) palm_contact = touching[plant.arm];
+		else if (plant.arm >= 0) reached = true;
+	}
+	check(palm_contact && reached, "reaching precedes a real palm contact on the marked ledge");
+	if (!body.hand_plant().attached) return;
+	Body tumble = body;
+	tumble.step(dt, {}, ledge, { 0, false, false, true, true });
+	check(!tumble.hand_plant().attached && tumble.motor_authority() < 1, "X interrupts a planted arm");
+
+	// Remove external contacts for one step to isolate what releasing E does to momentum.
+	Body release = body;
+	release.impulse({ 140, -80 });
+	const Vec velocity_before = release.state().velocity + Vec{ 140, -80 };
+	release.step(dt, {}, {}, {});
+	check(!release.hand_plant().attached && (release.state().velocity - velocity_before).length() < .001, "free release preserves linear momentum");
+
+	body.tuning.grip_force = 10;
+	body.impulse({ 100, -350 });
+	for (int i = 0; i < hz/2 && !body.hand_plant().overloaded; ++i) body.step(dt, {}, ledge, grip);
+	check(body.hand_plant().overloaded && !body.hand_plant().attached, "overloaded finite grip slips");
+	body.step(dt, {}, ledge, grip);
+	check(body.hand_plant().overloaded, "held E leaves a slipped grip disarmed");
+	body.step(dt, {}, ledge, {});
+	check(!body.hand_plant().overloaded, "release rearms a slipped grip");
+
+	ledge[0].handhold = false;
+	body.reset({});
+	body.impulse({ 0, 40 });
+	Body ordinary = body;
+	for (int i = 0; i < hz; ++i) {
+		body.step(dt, {}, ledge, grip);
+		ordinary.step(dt, {}, ledge, {});
+		check(body.hand_plant().arm < 0 && (body.state().center - ordinary.state().center).length() < 1e-9, "E leaves ordinary contact alone");
+	}
+}
+
 void rotation_and_materials() {
 	const Vec down{ 0, 450 };
 	auto floor = std::vector<Surface>{ { { -2000, 650 }, { 2000, 650 } } };
@@ -164,6 +260,10 @@ int main() {
 	collision_checks();
 	motion_checks(120);
 	motion_checks(60);
+	for (int hz : { 120, 60 }) {
+		backflip_to_walk(hz);
+		hand_plant_checks(hz);
+	}
 	rotation_and_materials();
 	vectors_and_perf();
 	std::cout << failures << " failures\n";

@@ -26,6 +26,7 @@ Rig humanoid() {
 	r.hip = Hip;
 	r.chest = Chest;
 	r.feet = { LeftBoot, RightBoot };
+	r.arms = { Rig::Arm{ LeftElbow, LeftHand }, Rig::Arm{ RightElbow, RightHand } };
 	auto link = [&](int a, int b, double radius) {
 		r.links.push_back({ a, b, (r.points[a].rest - r.points[b].rest).length(), .00000015, radius });
 	};
@@ -73,6 +74,9 @@ void Body::reset(Vec origin) {
 		targets[i] = definition.joints[i].rest;
 	}
 	facts = {};
+	plant = {};
+	grip_lambda = {};
+	overload_time = 0;
 	authority = 1;
 	phase = jump_age = 0;
 	jump_held = jumping = false;
@@ -129,7 +133,7 @@ void Body::solve_joint(int i, double dt) {
 		return;
 	}
 	limits[i] = 0;
-	const double cap = j.torque * j.effort * authority * dt * dt;
+	const double cap = motor_cap(j, dt);
 	if (cap == 0) {
 		return;
 	}
@@ -227,7 +231,7 @@ void Body::drive(double dt, Vec gravity, const Input &in) {
 			impulse(up * (-tuning.jump_cut_fraction * early * std::max(0.0, facts.velocity.dot(up))));
 			jumping = false;
 		}
-		if (facts.load_normal.dot(facts.load_normal) > 0) {
+		if ((!plant.attached || facts.supported) && facts.load_normal.dot(facts.load_normal) > 0) {
 			turn_accel = std::clamp(62 * angle(spine, facts.load_normal) - tuning.angular_damping * facts.spin,
 								 -tuning.angular_assist, tuning.angular_assist) *
 					authority;
@@ -249,7 +253,13 @@ void Body::drive(double dt, Vec gravity, const Input &in) {
 	for (int i = 0; i < int(targets.size()); ++i) {
 		const auto &j = definition.joints[i];
 		const double gait = j.gait * std::sin(phase) * std::min(1.0, std::abs(along) / 100);
-		const double next = j.rest + std::clamp(gait + (in.crouch ? j.tuck : 0), j.lower, j.upper);
+		double request = gait + (in.crouch ? j.tuck : 0);
+		if (plant.arm >= 0) {
+			const auto &arm = definition.arms[plant.arm];
+			if (j.c == arm.elbow) request = wrap(reach_angles[0] - j.rest);
+			if (j.c == arm.hand) request = wrap(reach_angles[1] - j.rest);
+		}
+		const double next = j.rest + std::clamp(request, j.lower, j.upper);
 		target_rates[i] = wrap(next - targets[i]) / dt;
 		targets[i] = next;
 	}
@@ -297,6 +307,7 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 	}
 	// Re-evaluate previous contacts against the current gravity before consuming them.
 	measure(gravity, terrain);
+	prepare_plant(terrain, in);
 	drive(dt, gravity, in);
 	for (int i = 0; i < int(points.size()); ++i) {
 		auto &p = points[i];
@@ -318,6 +329,9 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 		}
 		for (int i = 0; i < int(definition.joints.size()); ++i) {
 			solve_joint(i, dt);
+		}
+		if (plant.attached) {
+			solve_plant(dt);
 		}
 		solve_contacts(terrain);
 	}
@@ -344,11 +358,12 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 	}
 	measure(gravity, terrain);
 	for (int i = 0; i < int(motors.size()); ++i) {
-		const double cap = definition.joints[i].torque * definition.joints[i].effort * authority * dt * dt;
+		const double cap = motor_cap(definition.joints[i], dt);
 		if (cap > 0) {
 			facts.motor_use = std::max(facts.motor_use, std::abs(motors[i]) / cap);
 		}
 	}
+	finish_plant(dt);
 }
 
 } // namespace overhaul

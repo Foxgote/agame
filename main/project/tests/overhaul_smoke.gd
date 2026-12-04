@@ -19,6 +19,35 @@ func key(code: Key) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 
+func jump_to_ledge(lab, hz: int) -> void:
+	var dt := 1.0 / hz
+	for hang_ticks in [int(hz * .12), 2 * hz]:
+		lab.reset()
+		for i in 2 * hz:
+			lab.advance(dt, 0, false, false, false)
+		var caught := -1
+		var anchor := Vector2.ZERO
+		var unsupported := 0
+		for i in 3 * hz:
+			lab.advance(dt, -1 if caught < 0 else 0, i * dt < .34, false, false, true)
+			var s: Dictionary = lab.sample()
+			if caught < 0 and s.gripping:
+				caught = i
+				anchor = s.grip_anchor
+			if caught >= 0:
+				check(s.gripping and s.grip_anchor == anchor and s.grip_load <= 1.00001, "finite grip stays on its original anchor")
+				if not s.support: unsupported += 1
+				if i - caught == hang_ticks:
+					var before: Vector2 = s.velocity
+					lab.advance(dt, 0, false, false, false)
+					var after: Dictionary = lab.sample()
+					check(not after.gripping, "release E detaches on the next fixed tick")
+					if hang_ticks < hz:
+						check(before.length() > 15 and before.distance_to(after.velocity) < 20, "letting go carries swing velocity into flight")
+						print(hz, " Hz hand plant at ", snappedf((caught+1)*dt,.01), " s, release speed ", snappedf(before.length(),.1), " -> ", snappedf(after.velocity.length(),.1), " px/s")
+					break
+		check(caught >= 0 and unsupported >= hang_ticks, "a jump from spawn can hang by one hand with boots clear")
+
 func run() -> void:
 	var lab = load("res://overhaul_playground.tscn").instantiate()
 	var reference = load("res://clock_sandbox.tscn").instantiate()
@@ -59,6 +88,10 @@ func run() -> void:
 	print("First 32 run ticks: prototype ", snappedf(lab.sample().center.x-x,.1), " px, reference ", snappedf(reference.body_state(0).position.x-old_x,.1), " px")
 	check(absf((lab.sample().center.x-x) - (reference.body_state(0).position.x-old_x)) < 4, "grounded acceleration from rest")
 	reference.free()
+	jump_to_ledge(lab, 120)
+	key(KEY_F)
+	jump_to_ledge(lab, 60)
+	key(KEY_F)
 	var endpoints := []
 	for fps in [30,60,120,144]:
 		lab.reset()

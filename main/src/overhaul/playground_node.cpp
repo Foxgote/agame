@@ -19,7 +19,7 @@ Vector2 view(Vec p) {
 } //namespace
 
 void OverhaulPlayground::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("advance", "seconds", "move", "jump", "crouch", "relax"), &OverhaulPlayground::advance);
+	ClassDB::bind_method(D_METHOD("advance", "seconds", "move", "jump", "crouch", "relax", "plant"), &OverhaulPlayground::advance, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("sample"), &OverhaulPlayground::sample);
 	ClassDB::bind_method(D_METHOD("reset"), &OverhaulPlayground::reset);
 }
@@ -73,10 +73,10 @@ void OverhaulPlayground::_process(double delta) {
 	auto input = Input::get_singleton();
 	auto held = [&](Key k) { return input->is_physical_key_pressed(k); };
 	const double move = int(held(KEY_D) || held(KEY_RIGHT)) - int(held(KEY_A) || held(KEY_LEFT));
-	advance(delta, move, held(KEY_SPACE) || held(KEY_W) || held(KEY_UP), held(KEY_S) || held(KEY_DOWN), held(KEY_X));
+	advance(delta, move, held(KEY_SPACE) || held(KEY_W) || held(KEY_UP), held(KEY_S) || held(KEY_DOWN), held(KEY_X), held(KEY_E));
 }
 
-void OverhaulPlayground::advance(double seconds, double move, bool jump, bool crouch, bool relax) {
+void OverhaulPlayground::advance(double seconds, double move, bool jump, bool crouch, bool relax, bool plant) {
 	if (seconds <= 0 || !std::isfinite(seconds)) {
 		return;
 	}
@@ -86,7 +86,7 @@ void OverhaulPlayground::advance(double seconds, double move, bool jump, bool cr
 	if (count) {
 		const auto start = std::chrono::steady_clock::now();
 		for (int i = 0; i < count; ++i) {
-			body.step(dt, gravity(), terrain, { move, jump || pending_jump, crouch, relax });
+			body.step(dt, gravity(), terrain, { move, jump || pending_jump, crouch, relax, plant });
 			pending_jump = false;
 			++ticks;
 		}
@@ -121,6 +121,13 @@ Dictionary OverhaulPlayground::sample() const {
 	d["dropped_seconds"] = dropped_seconds;
 	d["step_us"] = step_us;
 	d["particles"] = int(body.particles().size());
+	const auto &grip = body.hand_plant();
+	d["gripping"] = grip.attached;
+	d["grip_arm"] = grip.arm;
+	d["grip_surface"] = grip.surface;
+	d["grip_anchor"] = view(grip.anchor);
+	d["grip_load"] = grip.load;
+	d["grip_slipped"] = grip.overloaded;
 	return d;
 }
 
@@ -135,6 +142,10 @@ void OverhaulPlayground::_draw() {
 	for (const auto &surface : terrain) {
 		draw_line(view(surface.a), view(surface.b), steel, 8, true);
 		draw_line(view(surface.a), view(surface.b), surface.material.kinetic_friction < .1 ? cyan : light, 2, true);
+		if (surface.handhold) {
+			draw_line(view(surface.a), view(surface.b), amber, 3, true);
+			label(surface.a.x, surface.a.y - 13, "Hold E to plant a hand", 15, amber);
+		}
 	}
 	label(892, 630, "Low friction", 15, cyan);
 	const auto &ps = body.particles();
@@ -156,6 +167,13 @@ void OverhaulPlayground::_draw() {
 			}
 		}
 	}
+	const auto &grip = body.hand_plant();
+	if (grip.attached) {
+		draw_circle(view(grip.anchor), 8, amber, false, 2, true);
+		label(718, 107, "Hand planted    Load  " + String::num(grip.load * 100, 0) + "%", 16, amber);
+	} else if (grip.overloaded) {
+		label(718, 107, "Grip slipped    Release E to rearm", 16, amber);
+	}
 	if (debug) {
 		for (int i = 0; i < int(rig.joints.size()); ++i) {
 			auto &j = rig.joints[i];
@@ -172,7 +190,8 @@ void OverhaulPlayground::_draw() {
 	}
 	label(28, 44, "Articulation lab", 28, white);
 	label(28, 79, "A/D   Move      W / Space   Jump      S   Crouch      X + A/D   Tumble", 18, light);
-	label(718, 44, String::num_int64(hz) + " Hz     Gravity  " + gravity_names[gravity_mode] + "     " + (body.state().supported ? "Boot supported" : "Free"), 20, cyan);
+	const char *support = body.state().supported ? "Boot supported" : (grip.attached ? "Hand supported" : "Free");
+	label(718, 44, String::num_int64(hz) + " Hz     Gravity  " + gravity_names[gravity_mode] + "     " + support, 20, cyan);
 	label(718, 79, "G   Gravity      F   60 / 120 Hz      H   Debug      R   Reset", 16, light);
 	if (debug) {
 		const auto &f = body.state();

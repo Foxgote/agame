@@ -24,6 +24,6 @@ public:
 	void _draw() override;
 	void _unhandled_input(const godot::Ref<godot::InputEvent> &event) override;
 	void reset();
-	void advance(double seconds, double move, bool jump, bool crouch, bool relax);
+	void advance(double seconds, double move, bool jump, bool crouch, bool relax, bool plant = false);
 	godot::Dictionary sample() const;
 };
