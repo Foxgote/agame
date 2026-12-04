@@ -24,7 +24,7 @@ void OverhaulPlayground::toggle_capture() {
 	}
 	auto *time = Time::get_singleton();
 	const String stamp = time->get_datetime_string_from_system().replace(":", "-");
-	const String prefix = is_armed_mode() ? "armed-" : "xpbd-";
+	const String prefix = course_checkpoint ? "parkour-" : (is_armed_mode() ? "armed-" : "xpbd-");
 	const String name = prefix + stamp + "-" + String::num_int64(OS::get_singleton()->get_process_id()) +
 			"-" + String::num_uint64(time->get_ticks_usec()) + ".csv";
 	const String path = dir.path_join(name);
@@ -42,7 +42,11 @@ void OverhaulPlayground::toggle_capture() {
 		for (const char *field : { "x", "y", "vx", "vy", "surfaces" }) header.push_back(prefix + String(field));
 		if (is_armed_mode()) header.push_back(prefix + String("normals"));
 	}
-	if (is_armed_mode()) for (const char *key : {"phase","move_authority","spin_authority","pose_authority","aim_x","aim_y","facing","wall","wall_hand","wall_foot","feet_ready","launches","pose_rms_px","cursor_x","cursor_y","shots","dummy_hits"}) header.push_back(key);
+	if (is_armed_mode()) for (const char *key : {"phase","move_authority","spin_authority","pose_authority","aim_x","aim_y","facing","wall","wall_hand","wall_foot","feet_ready","launches","pose_rms_px","cursor_x","cursor_y","shots","dummy_hits","self_boost_charge","self_boosts"}) header.push_back(key);
+	if (course_checkpoint) {
+		header.push_back("checkpoint_x");
+		header.push_back("checkpoint_y");
+	}
 	if (!capture->store_csv_line(header)) {
 		capture.unref();
 		capture_status = "Could not write capture header";
@@ -98,7 +102,12 @@ void OverhaulPlayground::capture_tick(double dt, const overhaul::Input &input) {
 	if (const auto *a=body.armed_state()) {
 		row.append_array(PackedStringArray{overhaul::phase_names[int(a->phase)], number(a->move_authority),number(a->spin_authority),
 			number(a->pose_authority),number(a->aim.x),number(a->aim.y),whole(a->facing),whole(a->wall),whole(a->hand_contact),
-			whole(a->foot_contact),whole(a->boot_ready),whole(a->launches),number(a->pose_error),number(input.cursor.x),number(input.cursor.y),whole(shots),whole(dummy_hits)});
+			whole(a->foot_contact),whole(a->boot_ready),whole(a->launches),number(a->pose_error),number(input.cursor.x),number(input.cursor.y),
+			whole(shots),whole(dummy_hits),number(a->self_boost_charge),whole(a->self_boosts)});
+	}
+	if (course_checkpoint) {
+		row.push_back(number(course_checkpoint->x));
+		row.push_back(number(course_checkpoint->y));
 	}
 	capture_reset = false;
 	const bool written = capture->store_csv_line(row);

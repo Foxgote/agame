@@ -28,6 +28,8 @@ void OverhaulPlayground::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_armed_freefall","enabled"), &OverhaulPlayground::set_armed_freefall);
 	ClassDB::bind_method(D_METHOD("is_armed_freefall"), &OverhaulPlayground::is_armed_freefall);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL,"armed_freefall"), "set_armed_freefall","is_armed_freefall");
+	ClassDB::bind_method(D_METHOD("install_armed_course", "endpoints", "braceable", "spawn"), &OverhaulPlayground::install_armed_course);
+	ClassDB::bind_method(D_METHOD("set_course_checkpoint", "spawn"), &OverhaulPlayground::set_course_checkpoint);
 	ClassDB::bind_method(D_METHOD("set_cursor","point"), &OverhaulPlayground::set_cursor);
 	ClassDB::bind_method(D_METHOD("rig_description"), &OverhaulPlayground::rig_description);
 	ClassDB::bind_method(D_METHOD("install_poses","poses"), &OverhaulPlayground::install_poses);
@@ -35,6 +37,7 @@ void OverhaulPlayground::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_armed_tuning","name","value"), &OverhaulPlayground::set_armed_tuning);
 	ClassDB::bind_method(D_METHOD("reset_armed_tuning"), &OverhaulPlayground::reset_armed_tuning);
 	ClassDB::bind_method(D_METHOD("report_shot","hit"), &OverhaulPlayground::report_shot);
+	ClassDB::bind_method(D_METHOD("apply_shot_boost","direction"), &OverhaulPlayground::apply_shot_boost);
 }
 
 Vec OverhaulPlayground::gravity() const {
@@ -42,7 +45,7 @@ Vec OverhaulPlayground::gravity() const {
 }
 
 void OverhaulPlayground::reset() {
-	body.reset(is_armed_mode() ? (armed_freefall ? Vec{640,360} : Vec{300,575}) : Vec{350,610});
+	body.reset(course_checkpoint.value_or(is_armed_mode() ? (armed_freefall ? Vec{640,360} : Vec{300,575}) : Vec{350,610}));
 	capture_reset = capture.is_valid();
 	accumulator = dropped_seconds = step_us = 0;
 	ticks = 0;

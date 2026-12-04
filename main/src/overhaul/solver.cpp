@@ -67,8 +67,10 @@ Body::Body(Rig rig) :
 void Body::reset(Vec origin) {
 	if (armed) {
 		auto poses = armed->poses;
+		const auto settings = armed->tuning;
 		*armed = ArmedControl{};
 		armed->poses = poses;
+		armed->tuning = settings;
 	}
 	for (int i = 0; i < int(points.size()); ++i) {
 		const auto &p = definition.points[i];

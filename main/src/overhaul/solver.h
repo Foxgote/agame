@@ -114,23 +114,39 @@ struct ArmedTuning {
 	double push_up = 365;
 	double turn_speed = 7.5;
 	double turn_acceleration = 27;
+	bool mouse_sweep_assist = true;
+	double mouse_sweep_gain = .2;
 	double air_roll_speed = 5.5;
 	double air_roll_acceleration = 45;
-	double ragdoll_pose_retention = .08;
+	double forward_air_roll_scale = .35;
+	double shot_boost_speed = 180;
+	double ragdoll_pose_retention = .02;
+	bool relaxed_region_profile = true;
+	double relax_pelvis_chest_weight = .03;
+	double relax_neck_head_weight = .025;
+	double relax_knee_weight = .02;
+	double relax_foot_weight = .02;
+	double relax_free_arm_weight = .015;
+	double relax_weapon_arm_weight = .12;
 	double brace_duration = .72;
 };
 struct ArmedControl {
 	std::array<HumanoidPose, PoseCount> poses;
 	std::array<int, 10> limit_facing{1,1,1,1,1,1,1,1,1,1};
-	HumanoidPose target{}, previous_target{};
+	HumanoidPose target{}, previous_target{}, relax_pose{};
 	ArmedPhase phase = ArmedPhase::Prepare;
 	Vec aim{1,0}, wall_normal{};
 	ArmedTuning tuning;
 	double move_authority = 0, spin_authority = 0, pose_authority = 0, pose_error = 0;
-	double wall_time = 0, buffer = 0, push_time = 0, land_time = 0, since_load = 1;
+	double mouse_sweep_target = 0;
+	double wall_time = 0, buffer = 0, push_time = 0, land_time = 0, since_load = 1, since_foot_support = 1, self_boost_charge = 0;
 	std::array<double, 2> boot_age{1,1};
-	int facing = 1, wall = -1, spent_wall = -1, launches = 0;
+	int facing = 1, wall = -1, spent_wall = -1, launches = 0, self_boosts = 0;
+	int uphill_surface = -1;
 	bool recovering = true, boot_ready = false, hand_contact = false, foot_contact = false, has_target = false;
+	Vec previous_cursor{};
+	bool has_aim_sample = false, has_cursor_sample = false, mouse_sweep_active = false, has_relax_pose = false;
+	bool post_relax_wall_window = false;
 };
 
 // Kept independent of Godot so fixtures exercise the same solver as the scene.
@@ -149,6 +165,7 @@ public:
 	void impulse(Vec delta_velocity);
 	Tuning tuning;
 	void enable_armed();
+	bool apply_shot_boost(Vec direction, Vec up);
 	void set_poses(const std::array<HumanoidPose, PoseCount> &poses) { armed->poses = poses; }
 	const ArmedControl *armed_state() const { return armed ? &*armed : nullptr; }
 	ArmedControl *armed_control() { return armed ? &*armed : nullptr; }
@@ -170,6 +187,8 @@ private:
 	void measure(Vec gravity, const std::vector<Surface> &terrain);
 	void drive(double dt, Vec gravity, const Input &input);
 	void drive_armed(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &input);
+	struct CrestFloor { Vec normal; double gap, traction; };
+	std::optional<CrestFloor> crest_floor(double dt, Vec up, const std::vector<Surface> &terrain);
 	void update_wall(double dt, Vec up, bool standing, bool relaxed, const std::vector<Surface> &terrain);
 	void track_armed_pose(double dt, Vec up, const Input &input, const std::vector<Surface> &terrain);
 	void solve_joint(int i, double dt);

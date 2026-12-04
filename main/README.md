@@ -4,6 +4,10 @@ The new [Articulation lab](../docs/ARTICULATION_LAB.md) is a separate playable 1
 
 ## Armed movement test scenes
 
+Open [Floodworks](project/armed_parkour.tscn) and press **F6** for the 5,140 px parkour course. Run either way through the spillway gaps, take the upper gantries or the lower passage, back-jump into the amber wall in Brace bay, then take the high launch or the return steps in Drop well. At Brace bay, aim right, press **A + Space**, release Space, then tap it again when **Braced** appears. Use **X + mouse** and fire during the push-off.
+
+The six illuminated pads are retry points. Land on one to activate it, press **R** to retry, or use **[ / ]** to jump between drills. Missing a spillway gap returns you to the active pad. **F3** tuning survives a retry. **P** starts and saves a `captures/parkour-*.csv` recording with the active pad coordinates and reset ticks. **H** shows the physical rig and **F2** opens the pose editor.
+
 Open [Armed wall jump](project/armed_wall_jump.tscn) and press F6 to test the wall-brace sequence. For unobstructed airborne movement and ragdoll tests, open [Armed freefall](project/armed_freefall.tscn) and press F6. The freefall scene has no terrain surfaces, spawns above the camera center, and follows the character vertically. Both scenes use the same controls and F3 live-tuning sliders. In freefall, use **A/D** to steer and roll, **X + mouse** to tumble, **G** to cycle gravity, **R** to reset, and **P** to capture.
 
 Switchyard opens a walled orbital sandbox for studying Plazma Burst 2 movement in C++. Milky and the two PB2 targets each use eight atoms and twenty links on the Low physics setting. The floating blocks include a low step, ledges, walls and a raised target.

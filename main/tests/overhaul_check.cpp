@@ -147,6 +147,148 @@ void backflip_to_walk(int hz) {
 	std::cout << hz << " Hz backflip: " << -landing_rotation * 360 / tau << " deg by boot contact, walking at " << walked_at << " s\n";
 }
 
+void forward_air_roll_checks(int hz) {
+	const double dt = 1.0 / hz;
+	auto spin_after_roll = [&](int facing, double move, double forward_scale) {
+		Body body(humanoid());
+		body.enable_armed();
+		body.reset({});
+		auto *armed = body.armed_control();
+		armed->facing = facing;
+		armed->tuning.turn_speed = 0;
+		armed->tuning.mouse_sweep_assist = false;
+		armed->tuning.forward_air_roll_scale = forward_scale;
+		for (int i = 0; i < hz / 3; ++i) {
+			body.step(dt, { 0, 720 }, {}, { move, false, false, true });
+		}
+		return body.state().spin;
+	};
+	const double forward_right = std::abs(spin_after_roll(1, 1, .35));
+	const double full_forward_right = std::abs(spin_after_roll(1, 1, 1));
+	const double backward_right = std::abs(spin_after_roll(1, -1, .35));
+	const double full_backward_right = std::abs(spin_after_roll(1, -1, 1));
+	const double forward_left = std::abs(spin_after_roll(-1, -1, .35));
+	const double backward_left = std::abs(spin_after_roll(-1, 1, .35));
+	check(forward_right < full_forward_right * .5 && forward_left < backward_left * .5,
+			"forward A/D input reduces relaxed air-roll authority for either facing");
+	check(std::abs(backward_right - full_backward_right) < .05,
+			"backward A/D input keeps full relaxed air-roll authority");
+}
+
+void relax_release_wall_jump(int hz) {
+	const double dt = 1.0 / hz;
+	const Vec gravity{ 0, 720 };
+	const std::vector<Surface> wall{ { { 250, 170 }, { 250, 900 }, {}, false, true } };
+	Rig wall_rig = humanoid();
+	for (auto &point : wall_rig.points) point.rest.x = -point.rest.x;
+	for (auto &joint : wall_rig.joints) {
+		const double lower = joint.lower;
+		joint.lower = -joint.upper;
+		joint.upper = -lower;
+		joint.rest = -joint.rest;
+	}
+	Body body(wall_rig);
+	body.enable_armed();
+	body.reset({ 235, 500 });
+	body.step(dt, gravity, wall, {});
+	check(body.armed_state()->wall < 0, "ordinary airborne recovery does not gain a wall-cling window");
+	const Input relax{ 0, false, false, true };
+	body.step(dt, gravity, wall, relax);
+	body.step(dt, gravity, wall, relax);
+	check(body.armed_state()->wall < 0, "holding X suppresses wall cling");
+	for (int i = 0; i < hz / 2 &&
+			(body.armed_state()->wall < 0 || !body.armed_state()->hand_contact || !body.armed_state()->foot_contact); ++i) {
+		body.step(dt, gravity, wall, {});
+	}
+	const auto *armed = body.armed_state();
+	check(armed->wall == 0 && armed->hand_contact && armed->foot_contact && armed->phase == ArmedPhase::Brace,
+			"releasing X permits a valid hand-and-foot wall cling during recovery");
+	if (armed->wall < 0 || !armed->hand_contact || !armed->foot_contact) return;
+	const int launches = armed->launches;
+	for (int i = 0; i < hz / 5 && body.armed_state()->launches == launches; ++i) {
+		body.step(dt, gravity, wall, { 0, i == 0 });
+	}
+	armed = body.armed_state();
+	check(armed->launches == launches + 1 && armed->phase == ArmedPhase::Push &&
+			body.state().velocity.x < 0 && body.state().velocity.y < 0,
+			"fresh jump input launches from the post-X wall cling");
+	for (int i = 0; i < hz / 3 && armed->phase != ArmedPhase::Air; ++i) {
+		body.step(dt, gravity, wall, {});
+		armed = body.armed_state();
+	}
+	check(armed->phase == ArmedPhase::Air && !armed->recovering,
+			"wall jump transitions from push to active air instead of recovery prepare");
+}
+
+void armed_shot_boost_checks(int hz) {
+	const double dt = 1.0 / hz;
+	const Vec gravity{ 0, 720 }, up{ 0, -1 };
+	const std::vector<Surface> floor{ { { -1000, 650 }, { 1000, 650 } } };
+	Body body(humanoid());
+	body.enable_armed();
+	body.reset({ 100, 610 });
+	for (int i = 0; i < 3 * hz; ++i) body.step(dt, gravity, floor, {});
+	auto *armed = body.armed_control();
+	armed->tuning.mouse_sweep_assist = false;
+	check(armed->self_boost_charge > .99 && body.state().supported,
+			"standing replenishes gun self-boost charge");
+	check(!body.apply_shot_boost({ 1, 0 }, up), "grounded shots cannot self-boost");
+	for (int i = 0; i < hz / 6 && body.state().supported; ++i) {
+		body.step(dt, gravity, floor, { 0, true });
+	}
+	for (int i = 0; i < hz / 6 && body.state().supported; ++i) {
+		body.step(dt, gravity, floor, {});
+	}
+	check(armed->phase == ArmedPhase::Air && !body.state().supported && body.state().velocity.dot(up) > 0,
+			"jump creates rising airborne state before X updates");
+	if (armed->phase != ArmedPhase::Air || body.state().supported || body.state().velocity.dot(up) <= 0) return;
+
+	const double charge = armed->self_boost_charge;
+	Body baseline = body;
+	const Vec direction{ .6, -.8 };
+	Body x_held = body;
+	check(body.apply_shot_boost(direction, up), "rising jump shot self-boosts without X");
+	x_held.step(dt, gravity, floor, { 0, false, false, true });
+	check(x_held.apply_shot_boost(direction, up), "rising jump shot also self-boosts while X is held");
+	body.step(dt, gravity, floor, { 0, false, false, true });
+	baseline.step(dt, gravity, floor, { 0, false, false, true });
+	const Vec delta = body.state().velocity - baseline.state().velocity;
+	check(delta.dot(direction) > 90 && std::abs(delta.cross(direction)) < .1,
+			"self-boost velocity follows the gun aim direction");
+	check(body.armed_state()->self_boosts == 1 && body.armed_state()->self_boost_charge < charge,
+			"firing spends charge and records one self-boost");
+}
+
+void armed_x_momentum_checks(int hz) {
+	const double dt = 1.0 / hz;
+	const Vec gravity{ 0, 720 };
+	const std::vector<Surface> floor{ { { -1000, 650 }, { 1000, 650 } } };
+	Body airborne(humanoid());
+	airborne.enable_armed();
+	airborne.reset({ 100, 610 });
+	for (int i = 0; i < 3 * hz; ++i) airborne.step(dt, gravity, floor, {});
+	airborne.step(dt, gravity, floor, { 0, true });
+	airborne.step(dt, gravity, floor, {});
+	if (airborne.state().supported || airborne.state().velocity.y >= 0) {
+		check(false, "jump is airborne before X momentum test");
+		return;
+	}
+
+	Body x_fall = airborne;
+	Body no_x = airborne;
+	x_fall.step(dt, gravity, floor, { 0, false, false, true });
+	no_x.step(dt, gravity, floor, {});
+	const Vec velocity_delta = x_fall.state().velocity - no_x.state().velocity;
+	check(velocity_delta.length() < 12,
+			"pressing X preserves jump momentum apart from gravity and external contact");
+	check(x_fall.armed_state()->phase == ArmedPhase::Relax,
+			"X enters the loose fall state instead of the recovery pose");
+	const double angle_delta = std::remainder(
+			x_fall.state().orientation - no_x.state().orientation, 6.283185307179586);
+	check(std::abs(angle_delta) < .1,
+			"X entry does not add an artificial body rotation");
+}
+
 void hand_plant_checks(int hz) {
 	const double dt = 1.0 / hz;
 	const Input grip{ 0, false, false, false, true };
@@ -262,6 +404,10 @@ int main() {
 	motion_checks(60);
 	for (int hz : { 120, 60 }) {
 		backflip_to_walk(hz);
+		forward_air_roll_checks(hz);
+		relax_release_wall_jump(hz);
+		armed_shot_boost_checks(hz);
+		armed_x_momentum_checks(hz);
 		hand_plant_checks(hz);
 	}
 	rotation_and_materials();

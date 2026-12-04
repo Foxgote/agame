@@ -10,6 +10,7 @@ class OverhaulPlayground : public godot::Node2D {
 	GDCLASS(OverhaulPlayground, godot::Node2D)
 	overhaul::Body body{ overhaul::humanoid() };
 	std::vector<overhaul::Surface> terrain = overhaul::playground();
+	std::optional<overhaul::Vec> course_checkpoint;
 	int hz = 120, gravity_mode = 0;
 	double accumulator = 0, dropped_seconds = 0, step_us = 0;
 	int64_t ticks = 0;
@@ -42,6 +43,8 @@ public:
 	bool is_armed_mode() const { return body.armed_state() != nullptr; }
 	void set_armed_freefall(bool enabled);
 	bool is_armed_freefall() const { return armed_freefall; }
+	bool install_armed_course(const godot::PackedVector2Array &endpoints, const godot::PackedByteArray &braceable, godot::Vector2 spawn);
+	void set_course_checkpoint(godot::Vector2 spawn);
 	void set_cursor(godot::Vector2 point) { cursor = point; }
 	godot::Dictionary rig_description() const;
 	bool install_poses(const godot::Array &poses);
@@ -49,4 +52,5 @@ public:
 	void set_armed_tuning(const godot::String &name, double value);
 	void reset_armed_tuning();
 	void report_shot(bool hit);
+	bool apply_shot_boost(godot::Vector2 direction);
 };

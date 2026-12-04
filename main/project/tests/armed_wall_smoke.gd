@@ -60,8 +60,12 @@ func sequence(hold_ticks: int, record: bool) -> void:
 		if launch>=0:
 			rotation+=wrapf(s.orientation-previous,-PI,PI)
 			if i==launch+8:
+				var boosts_before: int=s.self_boosts
 				fired=room.fire()
 				check(s.phase=="Relax" and fired,"hit the dummy from the weapon hand during the flip")
+				var after_shot:=lab.armed_frame()
+				check(after_shot.self_boosts==boosts_before+1 and after_shot.self_boost_charge<s.self_boost_charge,
+						"jump + X + click consumes charge and boosts along the gun aim")
 			if contact<0 and i>launch+10 and s.contacts>0 and s.center.y>545:
 				contact=i
 				contact_turn=rad_to_deg(rotation)
@@ -221,6 +225,47 @@ func freefall_scene() -> void:
 	for i in 120: freefall.advance(STEP,0,false,false,false)
 	var fallen:=freefall.armed_frame()
 	check(fallen.center.y>start.center.y+250 and fallen.contacts==0 and fallen.wall<0,"freefall remains unobstructed under gravity")
+	freefall.reset()
+	freefall.set_armed_tuning("mouse_sweep_assist",1.0)
+	freefall.set_armed_tuning("mouse_sweep_gain",.2)
+	var sweep_frame:=freefall.armed_frame()
+	var sweep_start:=deg_to_rad(-18.0)
+	freefall.set_cursor(sweep_frame.physical[1]+Vector2(cos(sweep_start),sin(sweep_start))*220)
+	freefall.advance(STEP,0,false,false,false)
+	var previous: float=freefall.armed_frame().orientation
+	var sweep_turn:=0.0
+	for i in 112:
+		sweep_frame=freefall.armed_frame()
+		var angle:=deg_to_rad(-18.0-341.0*float(i+1)/112)
+		freefall.set_cursor(sweep_frame.physical[1]+Vector2(cos(angle),sin(angle))*220)
+		freefall.advance(STEP,-1,false,false,true)
+		sweep_frame=freefall.armed_frame()
+		sweep_turn+=wrapf(sweep_frame.orientation-previous,-PI,PI)
+		previous=sweep_frame.orientation
+	check(sweep_turn<deg_to_rad(-240) and sweep_turn>deg_to_rad(-430),
+			"mouse sweep plus A produces one sustained backflip instead of reversing at the lower arc")
+	print("Mouse sweep / A backflip turn: ",snappedf(rad_to_deg(sweep_turn),.1)," deg")
+	var profile_errors: Array[float]=[]
+	var profile_centers: Array[Vector2]=[]
+	for enabled in [false,true]:
+		freefall.reset()
+		freefall.set_armed_tuning("relaxed_region_profile",1.0 if enabled else 0.0)
+		var error_sum:=0.0
+		var center:=Vector2.ZERO
+		for i in 120:
+			var frame:=freefall.armed_frame()
+			var angle:=float(i)*TAU/60
+			freefall.set_cursor(frame.physical[1]+Vector2(cos(angle),sin(angle))*160)
+			freefall.advance(STEP,0,false,false,true)
+			if i>=40:
+				frame=freefall.armed_frame()
+				error_sum+=frame.pose_error
+				center=frame.center
+		profile_errors.append(error_sum/80)
+		profile_centers.append(center)
+	check(absf(profile_errors[1]-profile_errors[0])>.1,"regional Relax profile changes pose tracking versus uniform fallback")
+	check(profile_centers[1].distance_to(profile_centers[0])<.05,"regional pose retention leaves freefall center-of-mass motion unchanged")
+	print("Relax pose error, uniform/regional: ",snappedf(profile_errors[0],.0001)," / ",snappedf(profile_errors[1],.0001))
 	freefall.reset()
 	for i in 60:
 		var chest: Vector2=freefall.armed_frame().physical[1]

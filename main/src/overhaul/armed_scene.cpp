@@ -17,6 +17,7 @@ void OverhaulPlayground::set_armed_mode(bool enabled) {
 		configure_armed_terrain();
 		debug = false;
 	} else {
+		course_checkpoint.reset();
 		body = Body(humanoid());
 		terrain = playground();
 		debug = true;
@@ -36,6 +37,7 @@ void OverhaulPlayground::set_armed_freefall(bool enabled) {
 }
 
 void OverhaulPlayground::configure_armed_terrain() {
+	course_checkpoint.reset();
 	if (!is_armed_mode()) {
 		return;
 	}
@@ -44,6 +46,31 @@ void OverhaulPlayground::configure_armed_terrain() {
 	} else {
 		terrain = { { { 210, 170 }, { 210, 610 }, {}, false, true }, { { 210, 610 }, { 1160, 610 } },
 			{ { 1160, 610 }, { 1160, 170 }, {}, false, true }, { { 1160, 170 }, { 210, 170 } } };
+	}
+}
+
+bool OverhaulPlayground::install_armed_course(const PackedVector2Array &endpoints, const PackedByteArray &braceable, Vector2 spawn) {
+	if (!is_armed_mode() || armed_freefall || braceable.is_empty() || endpoints.size() != 2 * braceable.size() || !spawn.is_finite()) {
+		return false;
+	}
+	std::vector<Surface> course;
+	course.reserve(braceable.size());
+	for (int64_t i = 0; i < braceable.size(); ++i) {
+		const Vector2 from = endpoints[2 * i], to = endpoints[2 * i + 1];
+		if (!from.is_finite() || !to.is_finite() || from.is_equal_approx(to)) {
+			return false;
+		}
+		course.push_back({ { from.x, from.y }, { to.x, to.y }, {}, false, braceable[i] != 0 });
+	}
+	terrain.swap(course);
+	course_checkpoint = Vec{ spawn.x, spawn.y };
+	reset();
+	return true;
+}
+
+void OverhaulPlayground::set_course_checkpoint(Vector2 spawn) {
+	if (course_checkpoint && spawn.is_finite()) {
+		course_checkpoint = Vec{ spawn.x, spawn.y };
 	}
 }
 
@@ -150,6 +177,8 @@ Dictionary OverhaulPlayground::armed_frame() const {
 	d["overlay"] = debug;
 	d["shots"] = shots;
 	d["dummy_hits"] = dummy_hits;
+	d["self_boost_charge"] = a->self_boost_charge;
+	d["self_boosts"] = a->self_boosts;
 	d["capture_status"] = capture_status;
 	d["gravity"] = cast_vec(gravity());
 	return d;
@@ -169,9 +198,20 @@ void OverhaulPlayground::set_armed_tuning(const godot::String &name, double valu
 	else if (name == "push_up") tuning.push_up = std::clamp(value, 0.0, 800.0);
 	else if (name == "turn_speed") tuning.turn_speed = std::clamp(value, 0.0, 25.0);
 	else if (name == "turn_acceleration") tuning.turn_acceleration = std::clamp(value, 0.0, 100.0);
+	else if (name == "mouse_sweep_assist") tuning.mouse_sweep_assist = value >= .5;
+	else if (name == "mouse_sweep_gain") tuning.mouse_sweep_gain = std::clamp(value, 0.0, 1.0);
 	else if (name == "air_roll_speed") tuning.air_roll_speed = std::clamp(value, 0.0, 20.0);
 	else if (name == "air_roll_acceleration") tuning.air_roll_acceleration = std::clamp(value, 0.0, 100.0);
+	else if (name == "forward_air_roll_scale") tuning.forward_air_roll_scale = std::clamp(value, 0.0, 1.0);
+	else if (name == "shot_boost_speed") tuning.shot_boost_speed = std::clamp(value, 0.0, 1000.0);
 	else if (name == "ragdoll_pose_retention") tuning.ragdoll_pose_retention = std::clamp(value, 0.0, .4);
+	else if (name == "relaxed_region_profile") tuning.relaxed_region_profile = value >= .5;
+	else if (name == "relax_pelvis_chest_weight") tuning.relax_pelvis_chest_weight = std::clamp(value, 0.0, 1.0);
+	else if (name == "relax_neck_head_weight") tuning.relax_neck_head_weight = std::clamp(value, 0.0, 1.0);
+	else if (name == "relax_knee_weight") tuning.relax_knee_weight = std::clamp(value, 0.0, 1.0);
+	else if (name == "relax_foot_weight") tuning.relax_foot_weight = std::clamp(value, 0.0, 1.0);
+	else if (name == "relax_free_arm_weight") tuning.relax_free_arm_weight = std::clamp(value, 0.0, 1.0);
+	else if (name == "relax_weapon_arm_weight") tuning.relax_weapon_arm_weight = std::clamp(value, 0.0, 1.0);
 	else if (name == "brace_duration") tuning.brace_duration = std::clamp(value, .05, 3.0);
 }
 
@@ -187,4 +227,8 @@ void OverhaulPlayground::report_shot(bool hit) {
 		++shots;
 		if (hit) ++dummy_hits;
 	}
+}
+
+bool OverhaulPlayground::apply_shot_boost(Vector2 direction) {
+	return body.apply_shot_boost({ direction.x, direction.y }, gravity().unit() * -1);
 }
