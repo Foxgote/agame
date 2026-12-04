@@ -1,6 +1,7 @@
 #pragma once
 
 #include "solver.h"
+#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -14,12 +15,20 @@ class OverhaulPlayground : public godot::Node2D {
 	int64_t ticks = 0;
 	bool debug = true, pending_jump = false;
 	overhaul::Vec gravity() const;
+	godot::Ref<godot::FileAccess> capture;
+	godot::String capture_path, capture_status;
+	double capture_seconds = 0;
+	bool capture_reset = false;
+	void toggle_capture();
+	void finish_capture();
+	void capture_tick(double dt, const overhaul::Input &input);
 
 protected:
 	static void _bind_methods();
 
 public:
 	void _ready() override;
+	void _exit_tree() override;
 	void _process(double delta) override;
 	void _draw() override;
 	void _unhandled_input(const godot::Ref<godot::InputEvent> &event) override;

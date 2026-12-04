@@ -25,6 +25,7 @@ add_library(agame_ext SHARED
   src/overhaul/solver.cpp
   src/overhaul/terrain.cpp
   src/overhaul/hand_plant.cpp
+  src/overhaul/playground_capture.cpp
   src/overhaul/playground_node.cpp
 )
 

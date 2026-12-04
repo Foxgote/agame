@@ -12,10 +12,13 @@ Open `main/project/project.godot`, open `overhaul_playground.tscn`, then press *
 | G | Cycle gravity through down, right, up, left and zero. |
 | F | Switch the simulation between 120 and 60 Hz. |
 | H / R | Toggle the diagnostic overlay / reset the body in the current gravity. |
+| P | Start a physics recording. Press P again to save. Closing the scene also saves an active recording. |
 
 From spawn, let the boots settle, then press **A + Space + E** together. When the ring appears on the ledge to the left, release A and Space. Keep holding E to hang, then release it mid-swing to feel the carry. For a backflip, use the flat floor, jump, briefly hold **X + A** after takeoff, then release X and hold D through the landing.
 
 The orange boots are the jump contacts. With debug enabled, teal outlines show collision disks, teal lines show requested joint directions, orange lines show contact normals, and the orange dot marks the center of mass. Peak load shows the largest fraction of any active motor's torque budget used that tick. The hand's separate load readout shows the fraction of available grip force in use.
+
+Recordings appear as `xpbd-*.csv` in the checkout's [captures folder](../captures/). Standalone builds use `user://captures`. Each row represents one fixed simulation tick and includes the inputs the solver received, gravity, body motion, boot support, grip state and load, plus position, velocity and touched surface IDs for every particle. Distances use pixels, velocities use pixels per second and angles use radians. Particle indices follow the order in `humanoid()`. The `seconds` column measures simulated time since recording started and continues across resets and clock-rate changes.
 
 ## How a tick works
 

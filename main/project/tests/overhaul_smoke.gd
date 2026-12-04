@@ -19,6 +19,45 @@ func key(code: Key) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 
+func check_capture(lab) -> void:
+	lab.reset()
+	key(KEY_P)
+	var path: String = lab.sample().capture_path
+	check(lab.sample().recording and path.get_file().begins_with("xpbd-"), "P starts an XPBD CSV")
+	if not lab.sample().recording: return
+	key(KEY_SPACE)
+	lab.advance(3.0/120, 1, false, false, true, true)
+	key(KEY_R)
+	key(KEY_F)
+	lab.advance(1.0/60, -1, false, true, false)
+	key(KEY_F)
+	key(KEY_P)
+	check(not lab.sample().recording, "second P stops recording")
+	var file := FileAccess.open(path, FileAccess.READ)
+	check(file != null, "saved capture is readable")
+	if file == null: return
+	var header := file.get_csv_line()
+	for field in ["seconds", "tick", "hz", "reset", "jump", "plant", "center_x", "grip_load", "p11_surfaces"]:
+		check(header.has(field), "capture column " + field)
+		if not header.has(field): return
+	var count := 0
+	while file.get_position() < file.get_length():
+		var row := file.get_csv_line()
+		check(row.size() == header.size(), "complete per-particle row")
+		if row.size() != header.size(): break
+		count += 1
+		var after_reset := count == 4
+		check(row[header.find("tick")].to_int() == (1 if after_reset else count), "simulation tick across reset")
+		check(row[header.find("reset")].to_int() == int(after_reset), "reset explicitly marked")
+		check(row[header.find("hz")].to_int() == (60 if after_reset else 120), "actual rate per row")
+		check(row[header.find("jump")].to_int() == int(count == 1), "records the consumed jump press")
+		check(row[header.find("plant")].to_int() == int(not after_reset), "records held E")
+		var elapsed := (5.0 if after_reset else float(count)) / 120.0
+		check(absf(row[header.find("seconds")].to_float() - elapsed) < .000002, "continuous recording time")
+	check(count == 4, "one row per physics tick across a batched frame")
+	file.close()
+	DirAccess.remove_absolute(path)
+
 func jump_to_ledge(lab, hz: int) -> void:
 	var dt := 1.0 / hz
 	for hang_ticks in [int(hz * .12), 2 * hz]:
@@ -88,6 +127,7 @@ func run() -> void:
 	print("First 32 run ticks: prototype ", snappedf(lab.sample().center.x-x,.1), " px, reference ", snappedf(reference.body_state(0).position.x-old_x,.1), " px")
 	check(absf((lab.sample().center.x-x) - (reference.body_state(0).position.x-old_x)) < 4, "grounded acceleration from rest")
 	reference.free()
+	check_capture(lab)
 	jump_to_ledge(lab, 120)
 	key(KEY_F)
 	jump_to_ledge(lab, 60)
@@ -124,6 +164,14 @@ func run() -> void:
 		check(img != null and not img.is_empty(), "playground produces a rendered frame")
 		if img != null and OS.has_environment("OVERHAUL_TEST_IMAGE"):
 			img.save_png(OS.get_environment("OVERHAUL_TEST_IMAGE"))
+	key(KEY_P)
+	var exit_path: String = lab.sample().capture_path
+	lab.advance(1.0/120, 0, false, false, false)
 	lab.free()
+	if not exit_path.is_empty():
+		check(FileAccess.get_file_as_string(exit_path).strip_edges().split("\n").size() == 2, "leaving the scene saves the last recorded tick")
+		DirAccess.remove_absolute(exit_path)
+	else:
+		check(false, "started a second independent capture")
 	print("Overhaul scene checks: ", errors, " failures")
 	quit(1 if errors else 0)

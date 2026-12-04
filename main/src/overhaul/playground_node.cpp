@@ -30,6 +30,7 @@ Vec OverhaulPlayground::gravity() const {
 
 void OverhaulPlayground::reset() {
 	body.reset({ 350, 610 });
+	capture_reset = capture.is_valid();
 	accumulator = dropped_seconds = step_us = 0;
 	ticks = 0;
 	pending_jump = false;
@@ -40,12 +41,19 @@ void OverhaulPlayground::_ready() {
 	reset();
 }
 
+void OverhaulPlayground::_exit_tree() {
+	finish_capture();
+}
+
 void OverhaulPlayground::_unhandled_input(const Ref<InputEvent> &event) {
 	Ref<InputEventKey> key = event;
 	if (key.is_null() || !key->is_pressed() || key->is_echo()) {
 		return;
 	}
 	switch (key->get_physical_keycode()) {
+		case KEY_P:
+			toggle_capture();
+			break;
 		case KEY_G:
 			gravity_mode = (gravity_mode + 1) % 5;
 			break;
@@ -86,9 +94,11 @@ void OverhaulPlayground::advance(double seconds, double move, bool jump, bool cr
 	if (count) {
 		const auto start = std::chrono::steady_clock::now();
 		for (int i = 0; i < count; ++i) {
-			body.step(dt, gravity(), terrain, { move, jump || pending_jump, crouch, relax, plant });
+			const overhaul::Input input{ move, jump || pending_jump, crouch, relax, plant };
+			body.step(dt, gravity(), terrain, input);
 			pending_jump = false;
 			++ticks;
+			if (capture.is_valid()) capture_tick(dt, input);
 		}
 		step_us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count() / count;
 		accumulator = std::max(0.0, accumulator - count * dt);
@@ -128,6 +138,8 @@ Dictionary OverhaulPlayground::sample() const {
 	d["grip_anchor"] = view(grip.anchor);
 	d["grip_load"] = grip.load;
 	d["grip_slipped"] = grip.overloaded;
+	d["recording"] = capture.is_valid();
+	d["capture_path"] = capture_path;
 	return d;
 }
 
@@ -192,7 +204,12 @@ void OverhaulPlayground::_draw() {
 	label(28, 79, "A/D   Move      W / Space   Jump      S   Crouch      X + A/D   Tumble", 18, light);
 	const char *support = body.state().supported ? "Boot supported" : (grip.attached ? "Hand supported" : "Free");
 	label(718, 44, String::num_int64(hz) + " Hz     Gravity  " + gravity_names[gravity_mode] + "     " + support, 20, cyan);
-	label(718, 79, "G   Gravity      F   60 / 120 Hz      H   Debug      R   Reset", 16, light);
+	label(718, 79, "G  Gravity     F  60 / 120 Hz     H  Debug     R  Reset     P  Capture", 16, light);
+	if (capture.is_valid()) {
+		label(28, 107, "Recording   " + String::num(capture_seconds, 1) + " s     P to save", 16, amber);
+	} else if (!capture_status.is_empty()) {
+		label(28, 107, capture_status, 16, light);
+	}
 	if (debug) {
 		const auto &f = body.state();
 		label(28, 696, "Motor authority  " + String::num(body.motor_authority() * 100, 0) + "%     Peak load  " + String::num(f.motor_use * 100, 0) + "%     Bone error  " + String::num(f.max_stretch, 2) + " px     Contacts  " + String::num_int64(f.contacts) + "     Step  " + String::num(step_us / 1000, 2) + " ms     Dropped  " + String::num(dropped_seconds, 2) + " s", 16, light);
