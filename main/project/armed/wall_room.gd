@@ -1,0 +1,204 @@
+extends Node2D
+
+const Library = preload("pose_library.gd")
+const MilkyView = preload("milky_view.gd")
+const TARGET := Vector2(425,575)
+const TARGET_RADIUS := 17.0
+const FLOOR_Y := 610.0
+var library := Library.new()
+var skin := MilkyView.new()
+@onready var lab: OverhaulPlayground = get_parent()
+var state := {}
+var hud := Label.new()
+var layer := CanvasLayer.new()
+var header := ColorRect.new()
+var note := ""
+var shot_start := Vector2.ZERO
+var shot_end := Vector2.ZERO
+var flash := 0.0
+var hit := false
+var editor: Control
+var last_tick := 0
+var tuning_panel := PanelContainer.new()
+var tuning_visible := false
+
+func _ready() -> void:
+	add_child(skin)
+	add_child(layer)
+	header.color=Color("#142027")
+	header.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	layer.add_child(header)
+	header.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	header.offset_bottom=99
+	layer.add_child(hud)
+	hud.position=Vector2(24,14)
+	hud.add_theme_font_size_override("font_size",17)
+	build_tuning_panel()
+	reload_poses()
+
+func build_tuning_panel() -> void:
+	tuning_panel.visible=false
+	tuning_panel.position=Vector2(990,110)
+	tuning_panel.custom_minimum_size=Vector2(260,390)
+	tuning_panel.mouse_filter=Control.MOUSE_FILTER_STOP
+	var surface:=StyleBoxFlat.new()
+	surface.bg_color=Color("#1c2b30")
+	surface.set_content_margin(SIDE_TOP,10)
+	surface.set_content_margin(SIDE_BOTTOM,10)
+	surface.set_content_margin(SIDE_LEFT,12)
+	surface.set_content_margin(SIDE_RIGHT,12)
+	tuning_panel.add_theme_stylebox_override("panel",surface)
+	layer.add_child(tuning_panel)
+	var box:=VBoxContainer.new()
+	tuning_panel.add_child(box)
+	var heading:=Label.new()
+	heading.text="Live tuning"
+	heading.add_theme_font_size_override("font_size",21)
+	box.add_child(heading)
+	add_slider(box,"Run speed","run_speed",245,100,500,5)
+	add_slider(box,"Ground acceleration","run_acceleration",2550,500,5000,50)
+	add_slider(box,"A/D air correction","air_acceleration",145,0,600,5)
+	add_slider(box,"Jump speed","jump_speed",342,100,600,5)
+	add_slider(box,"Wall push outward","push_out",305,100,600,5)
+	add_slider(box,"Wall push upward","push_up",365,100,700,5)
+	add_slider(box,"Mouse flip speed","turn_speed",7.5,0,15,.1)
+	add_slider(box,"Mouse flip acceleration","turn_acceleration",27,0,80,1)
+	add_slider(box,"A/D ragdoll roll","air_roll_speed",1.5,0,15,.1)
+	add_slider(box,"A/D roll acceleration","air_roll_acceleration",10,0,80,1)
+	add_slider(box,"Wall brace duration","brace_duration",.72,.05,2,.01)
+	var reset:=Button.new()
+	reset.text="Reset tuning"
+	reset.pressed.connect(reset_tuning)
+	box.add_child(reset)
+	var close:=Button.new()
+	close.text="Close tuning"
+	close.pressed.connect(func(): tuning_visible=false; tuning_panel.visible=false)
+	box.add_child(close)
+
+func add_slider(parent: VBoxContainer,title: String,key: String,initial: float,min_value: float,max_value: float,step: float) -> void:
+	var label:=Label.new()
+	label.text="%s: %.2f"%[title,initial]
+	parent.add_child(label)
+	var slider:=HSlider.new()
+	slider.min_value=min_value
+	slider.max_value=max_value
+	slider.step=step
+	slider.value=initial
+	slider.value_changed.connect(func(value):
+		lab.set_armed_tuning(key,value)
+		label.text="%s: %.2f"%[title,value])
+	parent.add_child(slider)
+
+func reset_tuning() -> void:
+	lab.reset_armed_tuning()
+	tuning_panel.queue_free()
+	tuning_panel=PanelContainer.new()
+	build_tuning_panel()
+	tuning_panel.visible=true
+
+func reload_poses(path: String = "") -> bool:
+	var ids: PackedStringArray=lab.rig_description().ids
+	if not library.read(ids,path) or not library.install(lab):
+		note=library.error
+		if library.data.is_empty() and library.read(ids,Library.DEFAULT):
+			library.install(lab)
+			note+=" Using built-in poses."
+		return false
+	note=""
+	return true
+
+func _process(delta: float) -> void:
+	if editor: return
+	state=lab.armed_frame()
+	if state.tick<last_tick:
+		flash=0
+	last_tick=state.tick
+	skin.show_pose(state.points,state.aim,state.facing,state.wall>=0)
+	var camera:=get_viewport().get_camera_2d()
+	if camera: camera.position.x=clampf(state.center.x+100,518,825)
+	flash=maxf(0,flash-delta)
+	var capture: String = "REC  ·  P to save" if state.recording else state.capture_status
+	var phase: String = state.phase
+	if phase=="Wall brace": phase="Braced  ·  press Jump"
+	elif phase=="Push-off": phase="Push-off  ·  hold X and aim down"
+	hud.text="Armed wall jump   /   %s     %s\nA/D  Move     Space  Jump     X + mouse  Tumble     Click  Fire\nP  Record     H  Rig     R  Reset     F2  Poses     F3  Tuning     T  Reload" % [phase,capture]
+	if state.dummy_hits: hud.text+="     Hits  %d"%state.dummy_hits
+	if note: hud.text+="\n"+note
+	queue_redraw()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if editor: return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		lab.set_cursor(lab.get_local_mouse_position())
+		fire()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_F2: open_editor()
+			KEY_F3:
+				tuning_visible=not tuning_visible
+				tuning_panel.visible=tuning_visible
+			KEY_T:
+				if reload_poses(): note="Saved poses loaded."
+			_: return
+	else: return
+	get_viewport().set_input_as_handled()
+
+func open_editor() -> void:
+	if editor: return
+	lab.set_process(false)
+	lab.set_process_unhandled_input(false)
+	editor=preload("res://rig_builder/pose_editor.gd").new()
+	editor.setup(lab.rig_description(),true)
+	layer.add_child(editor)
+	editor.closed.connect(func():
+		editor.queue_free()
+		editor=null
+		reload_poses()
+		lab.set_process(true)
+		lab.set_process_unhandled_input(true))
+
+func fire() -> bool:
+	var s:=lab.armed_frame()
+	shot_start=s.physical[11]
+	var aim: Vector2=s.aim
+	shot_end=shot_start+aim*1800
+	for wall: Rect2 in s.surfaces:
+		var cross_point=Geometry2D.segment_intersects_segment(shot_start,shot_end,wall.position,wall.end)
+		if cross_point!=null: shot_end=cross_point
+	var offset:=TARGET-shot_start
+	var along:=offset.dot(aim)
+	var miss:=offset.length_squared()-along*along
+	hit=false
+	if miss<=TARGET_RADIUS*TARGET_RADIUS:
+		var distance:=along-sqrt(maxf(0,TARGET_RADIUS*TARGET_RADIUS-miss))
+		if distance>=0 and distance<=shot_start.distance_to(shot_end):
+			shot_end=shot_start+aim*distance
+			hit=true
+	lab.report_shot(hit)
+	flash=.13
+	queue_redraw()
+	return hit
+
+func _draw() -> void:
+	if state.is_empty(): return
+	var mint:=Color("#80e1c6")
+	var amber:=Color("#ffbc79")
+	draw_rect(Rect2(-300,-100,2100,1100),Color("#142027"))
+	draw_rect(Rect2(210,170,950,440),Color("#1c2a32"))
+	draw_rect(Rect2(210,FLOOR_Y,950,32),Color("#36494e"))
+	for face: Rect2 in state.surfaces:
+		draw_line(face.position,face.end,Color("#86a7ab"),3,true)
+	draw_line(Vector2(210,395),Vector2(210,553),amber,4,true)
+	draw_string(ThemeDB.fallback_font,Vector2(223,375),"Back-jump into this wall",HORIZONTAL_ALIGNMENT_LEFT,-1,13,amber)
+	draw_line(TARGET+Vector2.DOWN*14,Vector2(TARGET.x,FLOOR_Y),Color("#a0adae"),5)
+	draw_circle(TARGET,TARGET_RADIUS,Color("#344a52"),true,-1,true)
+	draw_circle(TARGET,TARGET_RADIUS,amber if flash>0 and hit else mint,false,2,true)
+	draw_circle(TARGET,5,amber if flash>0 and hit else mint,true,-1,true)
+	if flash>0: draw_line(shot_start,shot_end,Color(amber,clampf(flash/.10,0,1)),2,true)
+	if state.overlay:
+		var p: PackedVector2Array=state.points
+		var t: PackedVector2Array=state.targets
+		for bone: Vector2i in lab.rig_description().links:
+			draw_line(t[bone.x],t[bone.y],Color(mint,.7),1,true)
+		for point in p: draw_circle(point,2,amber)
+		for normal: Rect2 in state.normals: draw_line(normal.position,normal.end,amber,1,true)

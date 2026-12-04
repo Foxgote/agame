@@ -14,6 +14,8 @@ class OverhaulPlayground : public godot::Node2D {
 	double accumulator = 0, dropped_seconds = 0, step_us = 0;
 	int64_t ticks = 0;
 	bool debug = true, pending_jump = false;
+	godot::Vector2 cursor{650, 490};
+	int shots = 0, dummy_hits = 0;
 	overhaul::Vec gravity() const;
 	godot::Ref<godot::FileAccess> capture;
 	godot::String capture_path, capture_status;
@@ -35,4 +37,13 @@ public:
 	void reset();
 	void advance(double seconds, double move, bool jump, bool crouch, bool relax, bool plant = false);
 	godot::Dictionary sample() const;
+	void set_armed_mode(bool enabled);
+	bool is_armed_mode() const { return body.armed_state() != nullptr; }
+	void set_cursor(godot::Vector2 point) { cursor = point; }
+	godot::Dictionary rig_description() const;
+	bool install_poses(const godot::Array &poses);
+	godot::Dictionary armed_frame() const;
+	void set_armed_tuning(const godot::String &name, double value);
+	void reset_armed_tuning();
+	void report_shot(bool hit);
 };

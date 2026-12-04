@@ -65,6 +65,11 @@ Body::Body(Rig rig) :
 	reset({});
 }
 void Body::reset(Vec origin) {
+	if (armed) {
+		auto poses = armed->poses;
+		*armed = ArmedControl{};
+		armed->poses = poses;
+	}
 	for (int i = 0; i < int(points.size()); ++i) {
 		const auto &p = definition.points[i];
 		points[i] = { origin + p.rest, origin + p.rest, {}, p.mass > 0 ? 1 / p.mass : 0, p.radius };
@@ -122,8 +127,21 @@ void Body::solve_joint(int i, double dt) {
 		b.p += gb * (b.inverse_mass * dl);
 		c.p += gc * (c.inverse_mass * dl);
 	};
-	const double offset = wrap(angle(ab, bc) - j.rest);
-	const double error = offset - std::clamp(offset, j.lower, j.upper);
+	const double current_angle = angle(ab, bc);
+	auto limit_error = [&](int side) {
+		const double excursion = wrap(side * current_angle - j.rest);
+		return side * (excursion - std::clamp(excursion, j.lower, j.upper));
+	};
+	const int side = armed ? armed->facing : 1;
+	double error = limit_error(side);
+	if (armed && armed->limit_facing[i] != side) {
+		// Turning the artwork must not project a knee instantly across its passive stop.
+		if (error == 0) armed->limit_facing[i] = side;
+		else {
+			const double old_error = limit_error(armed->limit_facing[i]);
+			if (std::abs(old_error)<std::abs(error)) error=old_error;
+		}
+	}
 	if (error != 0) {
 		// The passive limit wins over the active motor on this iteration.
 		const double old = limits[i];
@@ -139,7 +157,8 @@ void Body::solve_joint(int i, double dt) {
 	}
 	const double alpha = j.compliance / (dt * dt);
 	const double rate = (ga.dot(a.p - a.previous) + gb.dot(b.p - b.previous) + gc.dot(c.p - c.previous)) / dt;
-	const double dl = (-wrap(j.rest + offset - targets[i]) - alpha * motors[i] - j.damping_time * (rate - target_rates[i])) /
+	const double measured = armed ? current_angle : j.rest + wrap(current_angle-j.rest);
+	const double dl = (-wrap(measured - targets[i]) - alpha * motors[i] - j.damping_time * (rate - target_rates[i])) /
 			(w * (1 + j.damping_time / dt) + alpha);
 	const double next = std::clamp(motors[i] + dl, -cap, cap);
 	apply(next - motors[i]);
@@ -307,8 +326,12 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 	}
 	// Re-evaluate previous contacts against the current gravity before consuming them.
 	measure(gravity, terrain);
-	prepare_plant(terrain, in);
-	drive(dt, gravity, in);
+	if (armed) {
+		drive_armed(dt, gravity, terrain, in);
+	} else {
+		prepare_plant(terrain, in);
+		drive(dt, gravity, in);
+	}
 	for (int i = 0; i < int(points.size()); ++i) {
 		auto &p = points[i];
 		safe[i] = p.previous = p.p;

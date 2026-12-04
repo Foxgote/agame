@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://armed/wall_room.gd" id="1"]
+
+[node name="ArmedWallJump" type="OverhaulPlayground"]
+armed_mode = true
+
+[node name="Room" type="Node2D" parent="."]
+script = ExtResource("1")
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(518, 425)
+zoom = Vector2(1.4, 1.4)

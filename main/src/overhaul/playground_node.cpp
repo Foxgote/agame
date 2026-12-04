@@ -22,17 +22,28 @@ void OverhaulPlayground::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("advance", "seconds", "move", "jump", "crouch", "relax", "plant"), &OverhaulPlayground::advance, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("sample"), &OverhaulPlayground::sample);
 	ClassDB::bind_method(D_METHOD("reset"), &OverhaulPlayground::reset);
+	ClassDB::bind_method(D_METHOD("set_armed_mode","enabled"), &OverhaulPlayground::set_armed_mode);
+	ClassDB::bind_method(D_METHOD("is_armed_mode"), &OverhaulPlayground::is_armed_mode);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL,"armed_mode"), "set_armed_mode","is_armed_mode");
+	ClassDB::bind_method(D_METHOD("set_cursor","point"), &OverhaulPlayground::set_cursor);
+	ClassDB::bind_method(D_METHOD("rig_description"), &OverhaulPlayground::rig_description);
+	ClassDB::bind_method(D_METHOD("install_poses","poses"), &OverhaulPlayground::install_poses);
+	ClassDB::bind_method(D_METHOD("armed_frame"), &OverhaulPlayground::armed_frame);
+	ClassDB::bind_method(D_METHOD("set_armed_tuning","name","value"), &OverhaulPlayground::set_armed_tuning);
+	ClassDB::bind_method(D_METHOD("reset_armed_tuning"), &OverhaulPlayground::reset_armed_tuning);
+	ClassDB::bind_method(D_METHOD("report_shot","hit"), &OverhaulPlayground::report_shot);
 }
 
 Vec OverhaulPlayground::gravity() const {
-	return gravities[gravity_mode];
+	return gravities[gravity_mode] * (is_armed_mode() ? 1.6 : 1.0);
 }
 
 void OverhaulPlayground::reset() {
-	body.reset({ 350, 610 });
+	body.reset(is_armed_mode() ? Vec{300,575} : Vec{350,610});
 	capture_reset = capture.is_valid();
 	accumulator = dropped_seconds = step_us = 0;
 	ticks = 0;
+	shots = dummy_hits = 0;
 	pending_jump = false;
 	queue_redraw();
 }
@@ -78,6 +89,7 @@ void OverhaulPlayground::_unhandled_input(const Ref<InputEvent> &event) {
 }
 
 void OverhaulPlayground::_process(double delta) {
+	if (is_armed_mode()) cursor = get_local_mouse_position();
 	auto input = Input::get_singleton();
 	auto held = [&](Key k) { return input->is_physical_key_pressed(k); };
 	const double move = int(held(KEY_D) || held(KEY_RIGHT)) - int(held(KEY_A) || held(KEY_LEFT));
@@ -94,7 +106,7 @@ void OverhaulPlayground::advance(double seconds, double move, bool jump, bool cr
 	if (count) {
 		const auto start = std::chrono::steady_clock::now();
 		for (int i = 0; i < count; ++i) {
-			const overhaul::Input input{ move, jump || pending_jump, crouch, relax, plant };
+			const overhaul::Input input{ move, jump || pending_jump, crouch, relax, plant, {cursor.x,cursor.y} };
 			body.step(dt, gravity(), terrain, input);
 			pending_jump = false;
 			++ticks;
@@ -144,6 +156,7 @@ Dictionary OverhaulPlayground::sample() const {
 }
 
 void OverhaulPlayground::_draw() {
+	if (is_armed_mode()) return; // The armed scene and its editor share the segmented sprite renderer.
 	const Color bg = Color::hex(0x141c25ff), steel = Color::hex(0x3d4e5aff), light = Color::hex(0xa9b9bcff);
 	const Color cyan = Color::hex(0x66e7c8ff), amber = Color::hex(0xffb56cff), white = Color::hex(0xeaf3edff);
 	const Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();

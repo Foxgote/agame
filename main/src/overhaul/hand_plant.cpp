@@ -84,6 +84,9 @@ void Body::prepare_plant(const std::vector<Surface> &terrain, const Input &in) {
 
 double Body::motor_cap(const Joint &joint, double dt) const {
 	double effort = joint.effort * authority;
+	if (armed && (joint.c == definition.arms[1].elbow || joint.c == definition.arms[1].hand)) {
+		effort = joint.effort * std::max(.58, authority);
+	}
 	if (plant.attached) {
 		const auto &arm = definition.arms[plant.arm];
 		if (joint.c == arm.elbow || joint.c == arm.hand) effort *= .45;

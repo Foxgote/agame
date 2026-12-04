@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 namespace overhaul {
@@ -57,11 +58,13 @@ struct Surface {
 	Vec a, b;
 	Material material{};
 	bool handhold = false;
+	bool wall_jump = false;
 };
 std::vector<Surface> playground();
 struct Input {
 	double move = 0;
 	bool jump = false, crouch = false, relax = false, plant = false;
+	Vec cursor{};
 };
 struct Tuning {
 	int iterations = 10;
@@ -97,6 +100,38 @@ struct Facts {
 	bool supported = false;
 };
 
+enum class ArmedPhase { Ground, Air, Reach, Brace, Push, Relax, Prepare, Land };
+enum PoseSlot { IdlePose, JumpPose, BracePose, PushPose, PreparePose, LandPose, PoseCount };
+using HumanoidPose = std::array<Vec, 12>;
+inline constexpr const char *particle_names[] = {"hip","chest","neck","head","free_knee","free_foot","lead_knee","lead_foot","free_elbow","free_hand","weapon_elbow","weapon_hand"};
+inline constexpr const char *phase_names[] = {"Ground","Air","Wall reach","Wall brace","Push-off","Relax","Prepare","Landing"};
+struct ArmedTuning {
+	double run_speed = 245;
+	double run_acceleration = 2550;
+	double air_acceleration = 145;
+	double jump_speed = 342;
+	double push_out = 305;
+	double push_up = 365;
+	double turn_speed = 7.5;
+	double turn_acceleration = 27;
+	double air_roll_speed = 1.5;
+	double air_roll_acceleration = 10;
+	double brace_duration = .72;
+};
+struct ArmedControl {
+	std::array<HumanoidPose, PoseCount> poses;
+	std::array<int, 10> limit_facing{1,1,1,1,1,1,1,1,1,1};
+	HumanoidPose target{}, previous_target{};
+	ArmedPhase phase = ArmedPhase::Prepare;
+	Vec aim{1,0}, wall_normal{};
+	ArmedTuning tuning;
+	double move_authority = 0, spin_authority = 0, pose_authority = 0, pose_error = 0;
+	double wall_time = 0, buffer = 0, push_time = 0, land_time = 0, since_load = 1;
+	std::array<double, 2> boot_age{1,1};
+	int facing = 1, wall = -1, spent_wall = -1, launches = 0;
+	bool recovering = true, boot_ready = false, hand_contact = false, foot_contact = false, has_target = false;
+};
+
 // Kept independent of Godot so fixtures exercise the same solver as the scene.
 class Body {
 public:
@@ -112,6 +147,10 @@ public:
 	double motor_authority() const { return authority; }
 	void impulse(Vec delta_velocity);
 	Tuning tuning;
+	void enable_armed();
+	void set_poses(const std::array<HumanoidPose, PoseCount> &poses) { armed->poses = poses; }
+	const ArmedControl *armed_state() const { return armed ? &*armed : nullptr; }
+	ArmedControl *armed_control() { return armed ? &*armed : nullptr; }
 
 private:
 	Rig definition;
@@ -120,6 +159,7 @@ private:
 	std::vector<Vec> safe;
 	std::vector<double> lengths, limits, motors, targets, target_rates;
 	Facts facts;
+	std::optional<ArmedControl> armed;
 	HandPlant plant;
 	Vec grip_lambda;
 	double overload_time = 0;
@@ -128,6 +168,9 @@ private:
 	bool jump_held = false, jumping = false;
 	void measure(Vec gravity, const std::vector<Surface> &terrain);
 	void drive(double dt, Vec gravity, const Input &input);
+	void drive_armed(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &input);
+	void update_wall(double dt, Vec up, bool standing, bool relaxed, const std::vector<Surface> &terrain);
+	void track_armed_pose(double dt, Vec up, const Input &input, const std::vector<Surface> &terrain);
 	void solve_joint(int i, double dt);
 	void solve_contacts(const std::vector<Surface> &terrain);
 	void prepare_plant(const std::vector<Surface> &terrain, const Input &input);

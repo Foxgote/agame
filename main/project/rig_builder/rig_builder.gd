@@ -38,6 +38,7 @@ var saved_revision := 0
 var serial := 0
 var rebuilding := false
 var previous_auto_quit := true
+var pose_editor: Control
 var binding_force := ""
 
 func _ready() -> void:
@@ -144,6 +145,7 @@ func build_layout() -> void:
 	button(top, "Undo", undo.bind(false), undo_button)
 	button(top, "Redo", undo.bind(true), redo_button)
 	button(top, "Guide", func(): help.popup_centered())
+	button(top, "Armed poses", open_armed_poses)
 	button(top, "▶   Simulate", toggle_preview, play)
 	play.custom_minimum_size.x = 138
 	play.add_theme_stylebox_override("normal", surface(MINT,12,6))
@@ -414,6 +416,15 @@ func delete_selected() -> void:
 	canvas.change_tool("Select")
 	select("")
 
+func open_armed_poses() -> void:
+	if pose_editor: return
+	var model := OverhaulPlayground.new()
+	pose_editor = preload("pose_editor.gd").new()
+	pose_editor.setup(model.rig_description(), false)
+	model.free()
+	add_child(pose_editor)
+	pose_editor.closed.connect(func(): pose_editor.queue_free(); pose_editor=null)
+
 func toggle_preview() -> void:
 	if canvas.sim:
 		canvas.stop()
@@ -536,6 +547,7 @@ func _input(event: InputEvent) -> void:
 	refresh()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if pose_editor: return
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	if picker.visible or help.visible or confirm.visible or get_viewport().gui_get_focus_owner() is LineEdit: return
 	var handled := true

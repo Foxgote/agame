@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "rig": "armed-humanoid-12",
+  "slots": {
+    "idle": "Ready",
+    "back_jump": "Backstep",
+    "wall_brace": "Wall brace",
+    "push_off": "Drive off",
+    "prepare": "Open landing",
+    "landing": "Absorb"
+  },
+  "poses": {
+    "Ready": {
+      "hip": [0, 0],
+      "chest": [0, -22],
+      "neck": [0, -30],
+      "head": [1, -39],
+      "free_knee": [-2, 13],
+      "free_foot": [-9, 27],
+      "lead_knee": [9, 13],
+      "lead_foot": [7, 27],
+      "free_elbow": [-9.32, -9.91],
+      "free_hand": [0.7, -2.64],
+      "weapon_elbow": [11.57, -16.52],
+      "weapon_hand": [21.11, -21.21]
+    },
+    "Backstep": {
+      "hip": [0, 0],
+      "chest": [-1.92, -21.92],
+      "neck": [-1.92, -29.92],
+      "head": [-0.92, -38.92],
+      "free_knee": [3.46, 12.69],
+      "free_foot": [-8.63, 22.63],
+      "lead_knee": [6.1, 14.59],
+      "lead_foot": [-2.63, 25.71],
+      "free_elbow": [-13.19, -11.62],
+      "free_hand": [-12.75, 0.74],
+      "weapon_elbow": [6.08, -11.92],
+      "weapon_hand": [14.08, -18.92]
+    },
+    "Wall brace": {
+      "hip": [0, 0],
+      "chest": [1.53, -21.95],
+      "neck": [1.53, -29.95],
+      "head": [2.53, -38.95],
+      "free_knee": [3.9, 12.56],
+      "free_foot": [-11.75, 12.68],
+      "lead_knee": [12.41, 9.8],
+      "lead_foot": [3.29, 20.61],
+      "free_elbow": [2.29, -6.70],
+      "free_hand": [-2.78, 4.58],
+      "weapon_elbow": [9.53, -11.95],
+      "weapon_hand": [17.53, -18.95]
+    },
+    "Drive off": {
+      "hip": [0, 0],
+      "chest": [3.06, -21.79],
+      "neck": [3.06, -29.79],
+      "head": [4.06, -38.79],
+      "free_knee": [-7.87, 10.54],
+      "free_foot": [-18.66, 21.88],
+      "lead_knee": [15.76, -1.29],
+      "lead_foot": [7.03, 9.83],
+      "free_elbow": [-11.42, -16.97],
+      "free_hand": [-12.71, -4.67],
+      "weapon_elbow": [11.06, -11.79],
+      "weapon_hand": [19.06, -18.79]
+    },
+    "Open landing": {
+      "hip": [0, 0],
+      "chest": [0, -22],
+      "neck": [0, -30],
+      "head": [1, -39],
+      "free_knee": [-3.13, 12.78],
+      "free_foot": [-12.45, 25.35],
+      "lead_knee": [6.86, 14.25],
+      "lead_foot": [3.64, 28.02],
+      "free_elbow": [-11.96, -12.52],
+      "free_hand": [-10.02, -0.3],
+      "weapon_elbow": [8, -12],
+      "weapon_hand": [16, -19]
+    },
+    "Absorb": {
+      "hip": [0, 0],
+      "chest": [1.53, -21.95],
+      "neck": [1.53, -29.95],
+      "head": [2.53, -38.95],
+      "free_knee": [4.77, 12.26],
+      "free_foot": [-6.6, 23.02],
+      "lead_knee": [14.29, 6.76],
+      "lead_foot": [4.99, 17.41],
+      "free_elbow": [-7.35, -9.54],
+      "free_hand": [-1.35, 1.28],
+      "weapon_elbow": [9.53, -11.95],
+      "weapon_hand": [17.53, -18.95]
+    }
+  }
+}
