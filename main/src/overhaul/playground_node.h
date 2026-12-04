@@ -13,7 +13,7 @@ class OverhaulPlayground : public godot::Node2D {
 	int hz = 120, gravity_mode = 0;
 	double accumulator = 0, dropped_seconds = 0, step_us = 0;
 	int64_t ticks = 0;
-	bool debug = true, pending_jump = false;
+	bool debug = true, pending_jump = false, armed_freefall = false;
 	godot::Vector2 cursor{650, 490};
 	int shots = 0, dummy_hits = 0;
 	overhaul::Vec gravity() const;
@@ -24,6 +24,7 @@ class OverhaulPlayground : public godot::Node2D {
 	void toggle_capture();
 	void finish_capture();
 	void capture_tick(double dt, const overhaul::Input &input);
+	void configure_armed_terrain();
 
 protected:
 	static void _bind_methods();
@@ -39,6 +40,8 @@ public:
 	godot::Dictionary sample() const;
 	void set_armed_mode(bool enabled);
 	bool is_armed_mode() const { return body.armed_state() != nullptr; }
+	void set_armed_freefall(bool enabled);
+	bool is_armed_freefall() const { return armed_freefall; }
 	void set_cursor(godot::Vector2 point) { cursor = point; }
 	godot::Dictionary rig_description() const;
 	bool install_poses(const godot::Array &poses);

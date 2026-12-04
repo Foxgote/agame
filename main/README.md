@@ -2,6 +2,10 @@
 
 The new [Articulation lab](../docs/ARTICULATION_LAB.md) is a separate playable 12-particle physics prototype. Open [its scene](project/overhaul_playground.tscn) and press F6. The guide covers controls, C++ tuning and comparisons with the reference.
 
+## Armed movement test scenes
+
+Open [Armed wall jump](project/armed_wall_jump.tscn) and press F6 to test the wall-brace sequence. For unobstructed airborne movement and ragdoll tests, open [Armed freefall](project/armed_freefall.tscn) and press F6. The freefall scene has no terrain surfaces, spawns above the camera center, and follows the character vertically. Both scenes use the same controls and F3 live-tuning sliders. In freefall, use **A/D** to steer and roll, **X + mouse** to tumble, **G** to cycle gravity, **R** to reset, and **P** to capture.
+
 Switchyard opens a walled orbital sandbox for studying Plazma Burst 2 movement in C++. Milky and the two PB2 targets each use eight atoms and twenty links on the Low physics setting. The floating blocks include a low step, ledges, walls and a raised target.
 
 ## 120 Hz clock experiment

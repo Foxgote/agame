@@ -21,8 +21,10 @@ var editor: Control
 var last_tick := 0
 var tuning_panel := PanelContainer.new()
 var tuning_visible := false
+var freefall_mode := false
 
 func _ready() -> void:
+	freefall_mode=lab.is_armed_freefall()
 	add_child(skin)
 	add_child(layer)
 	header.color=Color("#142027")
@@ -61,10 +63,11 @@ func build_tuning_panel() -> void:
 	add_slider(box,"Jump speed","jump_speed",342,100,600,5)
 	add_slider(box,"Wall push outward","push_out",305,100,600,5)
 	add_slider(box,"Wall push upward","push_up",365,100,700,5)
-	add_slider(box,"Mouse flip speed","turn_speed",7.5,0,15,.1)
+	add_slider(box,"Mouse flip speed","turn_speed",7.5,0,20,.1)
 	add_slider(box,"Mouse flip acceleration","turn_acceleration",27,0,80,1)
-	add_slider(box,"A/D ragdoll roll","air_roll_speed",1.5,0,15,.1)
-	add_slider(box,"A/D roll acceleration","air_roll_acceleration",10,0,80,1)
+	add_slider(box,"A/D ragdoll roll","air_roll_speed",5.5,0,15,.1)
+	add_slider(box,"A/D roll acceleration","air_roll_acceleration",45,0,80,1)
+	add_slider(box,"Ragdoll pose retention","ragdoll_pose_retention",.08,0,.4,.01)
 	add_slider(box,"Wall brace duration","brace_duration",.72,.05,2,.01)
 	var reset:=Button.new()
 	reset.text="Reset tuning"
@@ -115,13 +118,18 @@ func _process(delta: float) -> void:
 	last_tick=state.tick
 	skin.show_pose(state.points,state.aim,state.facing,state.wall>=0)
 	var camera:=get_viewport().get_camera_2d()
-	if camera: camera.position.x=clampf(state.center.x+100,518,825)
+	if camera:
+		if freefall_mode: camera.position=state.center
+		else: camera.position.x=clampf(state.center.x+100,518,825)
 	flash=maxf(0,flash-delta)
 	var capture: String = "REC  ·  P to save" if state.recording else state.capture_status
 	var phase: String = state.phase
 	if phase=="Wall brace": phase="Braced  ·  press Jump"
 	elif phase=="Push-off": phase="Push-off  ·  hold X and aim down"
-	hud.text="Armed wall jump   /   %s     %s\nA/D  Move     Space  Jump     X + mouse  Tumble     Click  Fire\nP  Record     H  Rig     R  Reset     F2  Poses     F3  Tuning     T  Reload" % [phase,capture]
+	if freefall_mode:
+		hud.text="Free-fall control test   /   %s     %s\nA/D  Air steer and roll     X + mouse  Tumble\nG  Gravity     R  Reset     H  Rig     P  Record     F3  Tuning" % [phase,capture]
+	else:
+		hud.text="Armed wall jump   /   %s     %s\nA/D  Move     Space  Jump     X + mouse  Tumble     Click  Fire\nP  Record     H  Rig     R  Reset     F2  Poses     F3  Tuning     T  Reload" % [phase,capture]
 	if state.dummy_hits: hud.text+="     Hits  %d"%state.dummy_hits
 	if note: hud.text+="\n"+note
 	queue_redraw()
@@ -183,18 +191,21 @@ func _draw() -> void:
 	if state.is_empty(): return
 	var mint:=Color("#80e1c6")
 	var amber:=Color("#ffbc79")
-	draw_rect(Rect2(-300,-100,2100,1100),Color("#142027"))
-	draw_rect(Rect2(210,170,950,440),Color("#1c2a32"))
-	draw_rect(Rect2(210,FLOOR_Y,950,32),Color("#36494e"))
-	for face: Rect2 in state.surfaces:
-		draw_line(face.position,face.end,Color("#86a7ab"),3,true)
-	draw_line(Vector2(210,395),Vector2(210,553),amber,4,true)
-	draw_string(ThemeDB.fallback_font,Vector2(223,375),"Back-jump into this wall",HORIZONTAL_ALIGNMENT_LEFT,-1,13,amber)
-	draw_line(TARGET+Vector2.DOWN*14,Vector2(TARGET.x,FLOOR_Y),Color("#a0adae"),5)
-	draw_circle(TARGET,TARGET_RADIUS,Color("#344a52"),true,-1,true)
-	draw_circle(TARGET,TARGET_RADIUS,amber if flash>0 and hit else mint,false,2,true)
-	draw_circle(TARGET,5,amber if flash>0 and hit else mint,true,-1,true)
-	if flash>0: draw_line(shot_start,shot_end,Color(amber,clampf(flash/.10,0,1)),2,true)
+	if freefall_mode:
+		draw_rect(Rect2(-100000,-100000,200000,200000),Color("#142027"))
+	else:
+		draw_rect(Rect2(-300,-100,2100,1100),Color("#142027"))
+		draw_rect(Rect2(210,170,950,440),Color("#1c2a32"))
+		draw_rect(Rect2(210,FLOOR_Y,950,32),Color("#36494e"))
+		for face: Rect2 in state.surfaces:
+			draw_line(face.position,face.end,Color("#86a7ab"),3,true)
+		draw_line(Vector2(210,395),Vector2(210,553),amber,4,true)
+		draw_string(ThemeDB.fallback_font,Vector2(223,375),"Back-jump into this wall",HORIZONTAL_ALIGNMENT_LEFT,-1,13,amber)
+		draw_line(TARGET+Vector2.DOWN*14,Vector2(TARGET.x,FLOOR_Y),Color("#a0adae"),5)
+		draw_circle(TARGET,TARGET_RADIUS,Color("#344a52"),true,-1,true)
+		draw_circle(TARGET,TARGET_RADIUS,amber if flash>0 and hit else mint,false,2,true)
+		draw_circle(TARGET,5,amber if flash>0 and hit else mint,true,-1,true)
+		if flash>0: draw_line(shot_start,shot_end,Color(amber,clampf(flash/.10,0,1)),2,true)
 	if state.overlay:
 		var p: PackedVector2Array=state.points
 		var t: PackedVector2Array=state.targets

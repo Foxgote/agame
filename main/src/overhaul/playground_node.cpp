@@ -25,6 +25,9 @@ void OverhaulPlayground::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_armed_mode","enabled"), &OverhaulPlayground::set_armed_mode);
 	ClassDB::bind_method(D_METHOD("is_armed_mode"), &OverhaulPlayground::is_armed_mode);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL,"armed_mode"), "set_armed_mode","is_armed_mode");
+	ClassDB::bind_method(D_METHOD("set_armed_freefall","enabled"), &OverhaulPlayground::set_armed_freefall);
+	ClassDB::bind_method(D_METHOD("is_armed_freefall"), &OverhaulPlayground::is_armed_freefall);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL,"armed_freefall"), "set_armed_freefall","is_armed_freefall");
 	ClassDB::bind_method(D_METHOD("set_cursor","point"), &OverhaulPlayground::set_cursor);
 	ClassDB::bind_method(D_METHOD("rig_description"), &OverhaulPlayground::rig_description);
 	ClassDB::bind_method(D_METHOD("install_poses","poses"), &OverhaulPlayground::install_poses);
@@ -39,7 +42,7 @@ Vec OverhaulPlayground::gravity() const {
 }
 
 void OverhaulPlayground::reset() {
-	body.reset(is_armed_mode() ? Vec{300,575} : Vec{350,610});
+	body.reset(is_armed_mode() ? (armed_freefall ? Vec{640,360} : Vec{300,575}) : Vec{350,610});
 	capture_reset = capture.is_valid();
 	accumulator = dropped_seconds = step_us = 0;
 	ticks = 0;

@@ -114,8 +114,9 @@ struct ArmedTuning {
 	double push_up = 365;
 	double turn_speed = 7.5;
 	double turn_acceleration = 27;
-	double air_roll_speed = 1.5;
-	double air_roll_acceleration = 10;
+	double air_roll_speed = 5.5;
+	double air_roll_acceleration = 45;
+	double ragdoll_pose_retention = .08;
 	double brace_duration = .72;
 };
 struct ArmedControl {

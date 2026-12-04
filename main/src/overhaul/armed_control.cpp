@@ -209,7 +209,7 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 	if (in.relax && a.since_load > .055 && facts.contacts == 0) {
 		a.spin_authority = 1;
 		const Vec down = has_gravity ? up * -1 : Vec{ 0, 1 };
-		const double steer = a.aim.dot(down) * a.facing;
+		const double steer = a.aim.dot(down);
 		const double wanted = a.tuning.turn_speed * steer;
 		const double roll_wanted = wanted + move * a.tuning.air_roll_speed;
 		// Neutral aim coasts; an impact can already have supplied more spin than the player requests.
@@ -223,7 +223,7 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 			}
 		}
 	}
-	a.pose_authority = in.relax ? .015 : (a.recovering ? (loaded ? .66 : .22) : 1);
+	a.pose_authority = in.relax ? a.tuning.ragdoll_pose_retention : (a.recovering ? (loaded ? .66 : .22) : 1);
 	authority = a.pose_authority;
 	phase = std::remainder(phase + (standing ? facts.velocity.dot(right) * dt * .075 : 0), tau);
 	track_armed_pose(dt, up, in, terrain);

@@ -14,8 +14,7 @@ void OverhaulPlayground::set_armed_mode(bool enabled) {
 	}
 	if (enabled) {
 		body.enable_armed();
-		terrain = { { { 210, 170 }, { 210, 610 }, {}, false, true }, { { 210, 610 }, { 1160, 610 } },
-			{ { 1160, 610 }, { 1160, 170 }, {}, false, true }, { { 1160, 170 }, { 210, 170 } } };
+		configure_armed_terrain();
 		debug = false;
 	} else {
 		body = Body(humanoid());
@@ -23,6 +22,29 @@ void OverhaulPlayground::set_armed_mode(bool enabled) {
 		debug = true;
 	}
 	reset();
+}
+
+void OverhaulPlayground::set_armed_freefall(bool enabled) {
+	if (enabled == armed_freefall) {
+		return;
+	}
+	armed_freefall = enabled;
+	if (is_armed_mode()) {
+		configure_armed_terrain();
+		reset();
+	}
+}
+
+void OverhaulPlayground::configure_armed_terrain() {
+	if (!is_armed_mode()) {
+		return;
+	}
+	if (armed_freefall) {
+		terrain.clear();
+	} else {
+		terrain = { { { 210, 170 }, { 210, 610 }, {}, false, true }, { { 210, 610 }, { 1160, 610 } },
+			{ { 1160, 610 }, { 1160, 170 }, {}, false, true }, { { 1160, 170 }, { 210, 170 } } };
+	}
 }
 
 Dictionary OverhaulPlayground::rig_description() const {
@@ -145,10 +167,11 @@ void OverhaulPlayground::set_armed_tuning(const godot::String &name, double valu
 	else if (name == "jump_speed") tuning.jump_speed = std::clamp(value, 0.0, 800.0);
 	else if (name == "push_out") tuning.push_out = std::clamp(value, 0.0, 800.0);
 	else if (name == "push_up") tuning.push_up = std::clamp(value, 0.0, 800.0);
-	else if (name == "turn_speed") tuning.turn_speed = std::clamp(value, 0.0, 20.0);
+	else if (name == "turn_speed") tuning.turn_speed = std::clamp(value, 0.0, 25.0);
 	else if (name == "turn_acceleration") tuning.turn_acceleration = std::clamp(value, 0.0, 100.0);
 	else if (name == "air_roll_speed") tuning.air_roll_speed = std::clamp(value, 0.0, 20.0);
 	else if (name == "air_roll_acceleration") tuning.air_roll_acceleration = std::clamp(value, 0.0, 100.0);
+	else if (name == "ragdoll_pose_retention") tuning.ragdoll_pose_retention = std::clamp(value, 0.0, .4);
 	else if (name == "brace_duration") tuning.brace_duration = std::clamp(value, .05, 3.0);
 }
 

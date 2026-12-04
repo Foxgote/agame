@@ -126,6 +126,25 @@ func floor_and_air() -> void:
 	check(spin_rates[1]-spin_rates[0]>1 and absf(spin_rates[1]-spin_rates[0])<12,"A/D adds bounded opposite roll to an aimed airborne tumble")
 	check(velocities[1].x-velocities[0].x>10 and velocities[1].x-velocities[0].x<40 and absf(velocities[1].y-velocities[0].y)<.1,
 			"air correction changes only horizontal momentum")
+	lab.reset()
+	for i in 210: tick(0,false,false,Vector2(750,540))
+	tick(0,true,false,Vector2(750,540))
+	for direction in [-1,1]:
+		lab.reset()
+		for i in 210: tick(0,false,false,Vector2(750,540))
+		var chest: Vector2=lab.armed_frame().physical[1]
+		for i in 40:
+			chest=lab.armed_frame().physical[1]
+			tick(direction,false,false,chest+Vector2(-direction*100,10))
+		chest=lab.armed_frame().physical[1]
+		tick(direction,true,false,chest+Vector2(-direction*100,10))
+		var steered: Dictionary={}
+		for i in 32:
+			chest=lab.armed_frame().physical[1]
+			steered=tick(direction,false,true,chest+Vector2(-direction*100,10))
+		check(steered.facing==-direction and steered.angular_velocity*direction>0,
+				"mouse aim biases forward rotation along movement for either facing (facing="+
+				str(steered.facing)+", spin="+str(steered.angular_velocity)+")")
 
 func wall_hand_target() -> Vector2:
 	lab.reset()
@@ -191,6 +210,27 @@ func editing() -> void:
 	builder.free()
 	room.reload_poses(Library.DEFAULT)
 
+func freefall_scene() -> void:
+	var freefall: OverhaulPlayground=load("res://armed_freefall.tscn").instantiate()
+	root.add_child(freefall)
+	freefall.set_process(false)
+	var freefall_room=freefall.get_node("Room")
+	freefall_room.set_process(false)
+	var start:=freefall.armed_frame()
+	check(start.surfaces.is_empty(),"freefall scene has no walls or floor")
+	for i in 120: freefall.advance(STEP,0,false,false,false)
+	var fallen:=freefall.armed_frame()
+	check(fallen.center.y>start.center.y+250 and fallen.contacts==0 and fallen.wall<0,"freefall remains unobstructed under gravity")
+	freefall.reset()
+	for i in 60:
+		var chest: Vector2=freefall.armed_frame().physical[1]
+		freefall.set_cursor(chest+Vector2(100,0))
+		freefall.advance(STEP,1,false,false,true)
+	var steered:=freefall.armed_frame()
+	check(steered.phase=="Relax" and steered.spin_authority>0 and steered.velocity.x>0 and steered.contacts==0,
+			"freefall scene exposes ragdoll roll and A/D air steering")
+	freefall.free()
+
 func _initialize() -> void: call_deferred("run")
 
 func run() -> void:
@@ -206,6 +246,7 @@ func run() -> void:
 	floor_and_air()
 	check_wall_timeout_and_gravity()
 	editing()
+	freefall_scene()
 	lab.free()
 	print("Armed wall-jump checks: ",errors," failures")
 	quit(1 if errors else 0)
