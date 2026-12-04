@@ -47,7 +47,7 @@ The solver and source-derived movement rules are in [pb2_body.cpp](src/pb2_body.
 
 ## Earlier platformer course
 
-Open `res://switchyard.tscn` directly to run the checkpoint and exit course, its round dummy and its reloadable tuning file. The walkthrough and course recording commands below apply to that scene.
+The checkpoint course still runs through the scripted test below. It exercises the round dummy, checkpoint and exit, and reads the course tuning file.
 
 ## C++ walkthrough
 
@@ -57,13 +57,9 @@ Open `res://switchyard.tscn` directly to run the checkpoint and exit course, its
 
 See [the physics notes](../docs/PHYSICS.md) for the ActionScript reference locations and the course-specific tuning. The HUD shows horizontal and vertical speed and the latest jump height.
 
-`physics_test_chamber.tscn` opens the earlier C++ experiment with a training target, projectiles, and mouse interaction. `main.tscn` opens the earlier GDScript prototype.
-
 ## Compare two runs
 
-Press P to record the baseline. Press R during recording to start from the spawn point again, then press P to save. Edit [switchyard_tuning.cfg](project/switchyard_tuning.cfg), press T, and record the next run. Reloading tuning saves any active recording first, so each CSV comes with a matching copy of the settings used throughout that run.
-
-For repeatable inputs, run this command once per set of tuning values. It records a standing jump, an airborne ragdoll and recovery, a wall kick, the tunnel, the platform route, a fall to the checkpoint, and a shot with each weapon.
+For repeatable inputs, run this command once per set of values in [switchyard_tuning.cfg](project/switchyard_tuning.cfg). It records a standing jump, an airborne ragdoll and recovery, a wall kick, the tunnel, the platform route, a fall to the checkpoint, and a shot with each weapon.
 
 ```powershell
 Godot_v4.6-stable_win64_console.exe --headless --path main/project --fixed-fps 60 --script res://tests/switchyard_smoke.gd -- --capture

@@ -1,8 +1,8 @@
 # 2D Prototype Handoff
 
-## Run
+## Earlier GDScript prototype
 
-Open `main/project/project.godot` with Godot 4.6 and run `main.tscn`. The project currently needs no imported artwork and does not load the C++ extension.
+These notes describe the GDScript platformer. Its runtime test below constructs the level from `main.gd`. For current physics playtests, open `main/project/project.godot`, select `overhaul_playground.tscn` and press **F6**. [Articulation lab guide](ARTICULATION_LAB.md)
 
 ## Controls
 

@@ -6,13 +6,12 @@ var _chamber: Node
 
 
 func _ready() -> void:
-	var chamber_scene := load("res://physics_test_chamber.tscn") as PackedScene
-	if chamber_scene == null:
-		push_error("Physics chamber scene failed to load")
+	_chamber = ClassDB.instantiate(&"PhysicsTestChamber") as Node
+	if _chamber == null:
+		push_error("Physics chamber test needs the built C++ extension")
 		get_tree().quit(1)
 		return
 
-	_chamber = chamber_scene.instantiate()
 	add_child(_chamber)
 	_status = _chamber.get_node("HUD/Instructions") as Label
 	if _status == null:

@@ -34,12 +34,12 @@ func _frames(count: int) -> void:
 
 
 func _run() -> void:
-	var scene := load("res://switchyard.tscn") as PackedScene
-	if scene == null or not ClassDB.class_exists("PhysicsTestChamber"):
+	course = ClassDB.instantiate(&"PhysicsTestChamber") as Node
+	if course == null:
 		printerr("Switchyard needs the built C++ extension")
 		quit(1)
 		return
-	course = scene.instantiate()
+	course.set("platformer_course", true)
 	root.add_child(course)
 	capture_run = "--capture" in OS.get_cmdline_user_args()
 	if capture_run and str(course.call("start_course_capture")).is_empty():

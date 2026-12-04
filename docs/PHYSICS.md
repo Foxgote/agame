@@ -16,7 +16,7 @@ The armor and weapon atlases use the local XFL symbols. Rebuild them with `pytho
 
 ## Earlier Switchyard course
 
-`main/project/switchyard.tscn` opens the checkpoint course. The terrain rectangles feed both the Godot movement collider and the C++ ragdoll solver. During play, the runner's collider stays upright and the visible joints follow a procedural pose relative to the runner's feet. Holding X passes the joints' current positions and velocities to the particle solver. Releasing X lets the runner get up within reach of a clear surface once its pelvis slows. If there is only crouching clearance, the runner gets up in a crouch.
+The [checkpoint course test](../main/project/tests/switchyard_smoke.gd) runs the earlier controller. The terrain rectangles feed both the Godot movement collider and the C++ ragdoll solver. During play, the runner's collider stays upright and the visible joints follow a procedural pose relative to the runner's feet. Holding X passes the joints' current positions and velocities to the particle solver. Releasing X lets the runner get up within reach of a clear surface once its pelvis slows. If there is only crouching clearance, the runner gets up in a crouch.
 
 The local reference is `pb2 decompiled/scripts/scripts/pb2_re34_fla/MainTimeline.as`. The frame rate declaration is near line 25, gravity integration is near 32193, ground and air movement are around 32812–32959, the wall kick is near 22072, and the fall and stability logic starts near 33385. Those sections provide the basis for these C++ values at a scale of 1.6 game pixels per reference unit.
 
@@ -32,7 +32,7 @@ The course uses a 576 px/s run cap, ground braking, a 100 ms jump buffer, and a 
 
 ## Particle Physics Lab
 
-`main/project/physics_test_chamber.tscn` opens the earlier C++ experiment. It uses the particle solver for both controlled and free motion.
+The earlier C++ chamber uses the particle solver for both controlled and free motion. Its [shooting test](../main/project/tests/physics_chamber_shooting_smoke.gd) instantiates the chamber directly.
 
 ## Solver
 

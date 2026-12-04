@@ -14,13 +14,7 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _run_smoke_test() -> void:
-	var game_scene := load("res://main.tscn") as PackedScene
-	_check(game_scene != null, "main scene loads")
-	if game_scene == null:
-		quit(1)
-		return
-
-	var game := game_scene.instantiate()
+	var game := preload("res://main.gd").new()
 	root.add_child(game)
 	await process_frame
 	await physics_frame
