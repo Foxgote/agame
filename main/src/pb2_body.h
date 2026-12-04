@@ -52,11 +52,13 @@ struct BodySegment {
 	double radius;
 	Bone limb, anchor;
 };
+enum class RecoveryTrial { reference, immediate, shallow, faster_support };
 struct Controls {
 	double move = 0;
 	bool jump = false, crouch = false, fall = false, fire = false, blades = false;
 	Vec aim;
 	double grip = .6;
+	RecoveryTrial recovery = RecoveryTrial::reference;
 };
 struct Body {
 	struct Flow {
@@ -113,11 +115,13 @@ private:
 	bool linked(Bone a, Bone b) const;
 	double feet_y() const;
 	bool supports_landing(const Box &box, double root_x) const;
+	bool walk_up_step(int from, Vec travel, const Room &room, const Controls &input);
 	// The Low reference pushes off the floor across two 30 Hz samples.
 	// The clock scene sweeps the extension between those samples at 120 Hz.
 	double takeoff_remaining = 0, takeoff_speed = 0;
 	int support_box = -1;
-	void collide_root(int index, int previous_support, double previous_y, const Room &room, const Controls &input);
+	bool stepping_up = false;
+	void collide_root(int index, int previous_support, Vec previous, const Room &room, const Controls &input);
 	void pose(const Controls &input);
 	void chains(const Room &room);
 	void collide_connectors(const Room &room);

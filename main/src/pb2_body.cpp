@@ -5,6 +5,8 @@
 namespace pb2 {
 namespace {
 constexpr double GRAVITY = 0.5;
+// Maximum correction of the playground's upright reference while it reacquires a pose.
+constexpr double ROOT_CORRECTION_PER_REFERENCE_TICK = 12;
 constexpr double MISS = std::numeric_limits<double>::infinity();
 struct Link {
 	Bone a, b;
@@ -636,7 +638,58 @@ bool Body::supports_landing(const Box &box, double root_x) const {
 	return false;
 }
 
-void Body::collide_root(int index, int previous_support, double previous_y, const Room &room, const Controls &in) {
+bool Body::walk_up_step(int from, Vec travel, const Room &room, const Controls &in) {
+	if (from < 0 || in.jump || in.fall || velocity.y < 0 || travel.x * in.move <= 0 ||
+			atoms[BODY].pos.y >= atoms[TOE].pos.y || (is_detached(LEG1) && is_detached(LEG2))) return false;
+
+	constexpr double reach = 31; // Length of an attached leg.
+	constexpr double half_width = 10; // Same lateral clearance as the upright sweep.
+	const Box &floor = room[from];
+	const double direction = travel.x > 0 ? 1 : -1;
+	const double next_x = pos.x + travel.x;
+	for (int i = 0; i < static_cast<int>(room.size()); ++i) {
+		const Box &step = room[i];
+		const double height = floor.y - step.y;
+		const double edge = direction > 0 ? step.x : step.x + step.w;
+		const double distance = direction * (edge - pos.x);
+		const double next_distance = direction * (edge - next_x);
+		if (height <= 0 || height > reach || distance < half_width - SKIN || next_distance >= reach ||
+				pos.x < floor.x || pos.x > floor.x + floor.w || edge < floor.x || edge > floor.x + floor.w) continue;
+
+		// Check the entire stride, including the room to stand over the lip.
+		// Shrink the clearance height only as far as the current crouch permits.
+		const double landing_x = edge + direction * std::min(half_width, step.w * .5);
+		const double left = std::min({pos.x, landing_x, next_x}) - half_width;
+		const double right = std::max({pos.x, landing_x, next_x}) + half_width;
+		const double head_y = step.y + sit * 14 + 1 - 82;
+		bool blocked = std::any_of(room.begin(), room.end(), [&](const Box &obstacle) {
+			return &obstacle != &floor && &obstacle != &step && obstacle.x < right && obstacle.x + obstacle.w > left &&
+					obstacle.y < floor.y && obstacle.y + obstacle.h > head_y;
+		});
+		if (blocked) continue;
+
+		const double fraction = std::clamp((reach - next_distance) / (reach - half_width), 0.0, 1.0);
+		const double floor_y = floor.y + sit * 14 + 1;
+		const double target_y = floor_y - height * fraction;
+		// Each tick advances along the approach. A late contact or fast run
+		// must still lift clear of the side before carrying the root across it.
+		pos.y = std::max(target_y, pos.y - ROOT_CORRECTION_PER_REFERENCE_TICK * tick_scale);
+		bool on_top = pos.y <= floor_y - height + SKIN;
+		const double climbed = std::clamp((floor_y - pos.y) / height, 0.0, 1.0);
+		const double clear_x = edge - direction * (reach - climbed * (reach - half_width));
+		const double advance = std::max(0.0, direction * (clear_x - pos.x));
+		pos.x += direction * (on_top ? std::abs(travel.x) : std::min(std::abs(travel.x), advance));
+		stand = true;
+		velocity = {ground_brake(velocity.x, tick_scale), 0};
+		support_box = on_top ? i : from;
+		stepping_up = !on_top;
+		if (on_top) ++ledges;
+		return true;
+	}
+	return false;
+}
+
+void Body::collide_root(int index, int previous_support, Vec previous, const Room &room, const Controls &in) {
 	const Box &b = room[index];
 	double l = b.x - 10, r = b.x + b.w + 10, top = b.y + sit * 14, bottom = b.y + b.h + 82;
 	if (pos.x >= l + 1 && pos.x <= r - 1 && pos.y >= bottom - 14 && pos.y <= bottom + sit * 14) {
@@ -656,7 +709,7 @@ void Body::collide_root(int index, int previous_support, double previous_y, cons
 		double trailing_foot = std::clamp(velocity.x * reach, -31.0, 31.0);
 		l += std::min(0.0, trailing_foot);
 		r += std::max(0.0, trailing_foot);
-	} else if (previous_support < 0 && velocity.y >= 0 && previous_y < top + 2 && pos.y >= top &&
+	} else if (previous_support < 0 && velocity.y >= 0 && previous.y < top + 2 && pos.y >= top &&
 			pos.x >= b.x - 40 && pos.x <= b.x + b.w + 40 && supports_landing(b, pos.x)) {
 		// An actual foot may reach the lip even when the root hull misses it.
 		l = std::min(l, pos.x);
@@ -666,7 +719,28 @@ void Body::collide_root(int index, int previous_support, double previous_y, cons
 		return;
 	}
 	Vec inward;
-	if (pos.y < top + 42) {
+	if (in.recovery != RecoveryTrial::reference && index != previous_support) {
+		// An upside-down body or a stance change can start inside the upright hull.
+		// Use the entered face, or the nearest exit if there was no crossing.
+		const Box hull{l, top, r - l, bottom - top};
+		Vec normal;
+		Vec travel = pos - previous;
+		bool started_inside = previous.x > l && previous.x < r && previous.y > top && previous.y < bottom;
+		if (started_inside || sweep(previous, travel, hull, normal) > 1 || travel.dot(normal) >= 0) {
+			const double depths[] = {pos.x - l, r - pos.x, pos.y - top, bottom - pos.y};
+			const Vec normals[] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+			auto closest = std::min_element(std::begin(depths), std::end(depths));
+			normal = normals[closest - depths];
+			double correction = ROOT_CORRECTION_PER_REFERENCE_TICK * tick_scale;
+			if (*closest > correction) {
+				pos += normal * correction;
+				velocity -= normal * std::min(0.0, velocity.dot(normal));
+				return;
+			}
+		}
+		if (normal.y < 0 && !supports_landing(b, pos.x)) return;
+		inward = normal * -1;
+	} else if (pos.y < top + 42) {
 		inward.y = 1;
 		if (pos.x < l + 10 || pos.x > r - 10) {
 			double side_dir = pos.x > (l + r) * .5 ? -1 : 1;
@@ -855,14 +929,30 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 	}
 	bool was_grounded = stand;
 	int previous_support = support_box;
+	const bool was_stepping = stepping_up;
+	stepping_up = false;
 	support_box = -1;
 	stand = false;
 	ceiling = false;
 	if (hp <= 0) {
 		stability = -.5;
 	}
+	const double voluntary_cap = in.recovery == RecoveryTrial::shallow ? -.05 : -.1;
+	if (in.fall && in.recovery != RecoveryTrial::reference) {
+		stability = std::min(stability, voluntary_cap);
+	}
 	if (stability >= 0 && hp > 0) {
 		Vec travel = velocity * tick_scale;
+		const bool recovering_pose = stability > 0 && stability < .2;
+		if (in.recovery != RecoveryTrial::reference && recovering_pose) {
+			sit = 1;
+			Vec offset = atoms[TOE].pos + Vec{0, 24} - pos;
+			const double gap = offset.length();
+			if (gap > 0) {
+				double gain = std::min(1 - retain(stability, tick_scale), ROOT_CORRECTION_PER_REFERENCE_TICK * tick_scale / gap);
+				travel += offset * gain;
+			}
+		}
 		if (tick_scale < 1) {
 			if (was_grounded && in.move == 0 && !in.jump) {
 				// Low travels at the previous speed before it brakes. Recover
@@ -893,11 +983,19 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 			}
 			travel = travel * first;
 		}
-		double previous_y = pos.y;
-		pos += travel;
-		velocity.y += GRAVITY * tick_scale;
-		for (int i = 0; i < static_cast<int>(room.size()); ++i) {
-			collide_root(i, previous_support, previous_y, room, in);
+		if (in.recovery == RecoveryTrial::reference || !was_grounded || !walk_up_step(previous_support, travel, room, in)) {
+			Vec previous = pos;
+			pos += travel;
+			velocity.y += GRAVITY * tick_scale;
+			for (int i = 0; i < static_cast<int>(room.size()); ++i) {
+				collide_root(i, previous_support, previous, room, in);
+			}
+			// The stride supplied support on the input tick, even though the
+			// lifting foot reference is already above the old floor.
+			if (was_stepping && in.jump && !in.fall && !stand && velocity.y >= 0) {
+				stand = true;
+				support_box = previous_support;
+			}
 		}
 		for (Body *other : neighbors) {
 			collide_actors(*this, *other);
@@ -917,7 +1015,7 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 				velocity.x += move * (2 - sit * .75) * 1.5;
 			}
 		}
-		if (stability > 0 && stability < .2) {
+		if (in.recovery == RecoveryTrial::reference && stability > 0 && stability < .2) {
 			sit = 1;
 			double keep = retain(stability, tick_scale);
 			pos = pos * keep + (atoms[TOE].pos + Vec{ 0, 24 }) * (1 - keep);
@@ -977,7 +1075,7 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 		boost = std::min(boost + .4 * tick_scale, stability);
 	}
 	if (in.fall) {
-		stability = std::min(-.1, stability);
+		stability = std::min(voluntary_cap, stability);
 		Vec axis = (atoms[TOE].pos - atoms[BODY].pos).unit();
 		Vec roll = { axis.y * in.move * .25 * tick_scale, -axis.x * in.move * .25 * tick_scale };
 		for (int i : { HEAD_START, HEAD_END, BODY }) {
@@ -997,7 +1095,8 @@ void Body::control(const Controls &in, const Room &room, const std::array<Body *
 		};
 		if (!obstructed(hip, { 0, -20 }) &&
 				(obstructed(hip + Vec{ 30, 0 }, { -60, 60 }) || obstructed(hip - Vec{ 30, 0 }, { 90, 60 }))) {
-			stability += recovery * .04 * tick_scale;
+			const double supported_gain = in.recovery == RecoveryTrial::faster_support ? .08 : .04;
+			stability += recovery * supported_gain * tick_scale;
 			sit = 1;
 		}
 		for (int i : { LEG1, LEG2, ARM1, ARM2, TOE }) {

@@ -12,6 +12,7 @@
 class AtomSandbox : public godot::Node2D {
 	GDCLASS(AtomSandbox, Node2D)
 	static constexpr int CLOCK_MOVEMENT_REVISION = 4;
+	static constexpr int PLAYGROUND_MOVEMENT_REVISION = 6;
 	static constexpr int RAY_COOLDOWN = 55 - 2; // Native firing clip returns to ready from frame two.
 	struct Round {
 		pb2::Vec p, velocity;
@@ -30,6 +31,7 @@ class AtomSandbox : public godot::Node2D {
 	pb2::Room room;
 	std::minstd_rand blood_rng{1};
 	bool ray_range = false, ray_upgraded = true;
+	int recovery_trial = -1; // A playground opts in; other scenes use the reference.
 	std::array<pb2::Vec, 3> spawns{};
 	std::array<pb2::Body, 3> bodies;
 	std::array<std::array<int, 10>, 3> cooldown{};
@@ -86,6 +88,10 @@ class AtomSandbox : public godot::Node2D {
 protected:
 	static void _bind_methods();
 	virtual int steps_per_reference_tick() const { return 1; }
+	int movement_revision() const {
+		if (steps_per_reference_tick() == 1) return 1;
+		return recovery_trial > 0 ? PLAYGROUND_MOVEMENT_REVISION : CLOCK_MOVEMENT_REVISION;
+	}
 
 public:
 	void _ready() override;
@@ -98,6 +104,7 @@ public:
 	godot::Dictionary body_state(int index) const;
 	void equip(int weapon);
 	void configure_ray_range(bool upgraded);
+	void set_recovery_trial(int trial);
 	void set_ray_texture(const godot::Ref<godot::Texture2D> &texture) { ray_sprite = texture; }
 	void set_ray_clip(const godot::Ref<godot::SpriteFrames> &clip) { ray_clip = clip; }
 	void set_ray_bolt(const godot::Ref<godot::Texture2D> &texture) { ray_bolt = texture; }

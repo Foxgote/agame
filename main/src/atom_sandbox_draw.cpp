@@ -252,7 +252,7 @@ void AtomSandbox::_draw() {
 	if (slot == 7) gun_name = "CS-BNG";
 	label(365, 36, gun_name, 21, text);
 	label(365, 64, "0  Blades     1-9  Guns     Mouse  Aim / fire", 15, muted);
-	String clock_label = steps_per_reference_tick() == 1 ? String("Low physics   30 Hz") : "120 Hz   Movement v" + String::num_int64(CLOCK_MOVEMENT_REVISION);
+	String clock_label = steps_per_reference_tick() == 1 ? String("Low physics   30 Hz") : "120 Hz   Movement v" + String::num_int64(movement_revision());
 	label(790, 38, clock_label + "   HP " + String::num(bodies[0].hp, 0) + "   Stability " + String::num(bodies[0].stability, 2), 18, mint);
 	label(790, 65, hostile ? "Enemy fire on" : "Enemy fire off", 15, muted);
 	label(25, 698, "A/D  Move     W/Space  Jump     S  Crouch     Hold X  Fall     F  Enemy fire     H  Hitboxes     M  Skin     P  Capture     R  Reset", 15, text);

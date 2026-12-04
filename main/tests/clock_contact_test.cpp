@@ -76,8 +76,8 @@ static void descending_ledge() {
 		if (!b.stand) {
 			++air_steps;
 		} else if (air_steps) {
-			std::cout << "First descent lands at " << b.pos.x << ", " << b.pos.y << " after " << air_steps << " ticks\n";
-			require(b.pos.y > 600, "run-off caught the middle platform across a visible gap");
+			require(std::abs(b.pos.y - 616) < .01 && air_steps >= 98 && air_steps <= 102,
+					"run-off must clear the middle lip and land on the lower step");
 			return;
 		}
 	}
@@ -149,7 +149,142 @@ static void penetration() {
 	power = .5;
 	require(resolve_surface_hit({100, 40}, {-1, 0}, thin, true, velocity, power) == SurfaceHit::stop, "beam falls below cutoff at a wall");
 }
+static void recovery_trials() {
+	Body distant({8000, 8000});
+	const Room floor{{-200, 60, 400, 10}};
+	Controls input;
+	input.fall = true;
+	input.aim = {200, 30};
+	Body start({0, 60});
+	start.lite = false;
+	start.tick_scale = .25;
+	start.velocity = {4, 0};
+	start.atoms[TOE].velocity = {2, 0};
+	auto on_press = [&](RecoveryTrial trial) {
+		Body b = start;
+		input.recovery = trial;
+		b.control(input, floor, {&distant, &distant});
+		return b;
+	};
+	const auto reference = on_press(RecoveryTrial::reference);
+	const auto immediate = on_press(RecoveryTrial::immediate);
+	require(reference.stability == -.1 && immediate.stability == -.1 && immediate.pos.x == start.atoms[TOE].pos.x &&
+			reference.pos.x != immediate.pos.x, "only the immediate trial gates the upright motor on first press");
+	require(on_press(RecoveryTrial::shallow).stability == -.05, "shallow voluntary deficit");
+	start.stability = -.42;
+	require(on_press(RecoveryTrial::shallow).stability == -.42, "tapping X cleared an existing impact");
+	input.fall = false;
+	auto recover = [&](RecoveryTrial trial, const Room &room) {
+		Body b({0, 60});
+		b.tick_scale = .25;
+		b.stability = -.3;
+		input.recovery = trial;
+		b.control(input, room, {&distant, &distant});
+		return b.stability;
+	};
+	require(recover(RecoveryTrial::faster_support, floor) > recover(RecoveryTrial::immediate, floor) &&
+			recover(RecoveryTrial::faster_support, {}) == recover(RecoveryTrial::immediate, {}),
+			"faster supported recovery should only increase the terrain-assisted gain");
+}
+
+static void inverted_platform_recovery() {
+	// Trial 3, tick 9585. The feet are over the ledge and the head is below the pelvis.
+	const Room room{{414, 270, 106, 18}};
+	Body b({527.130401, 223.781974});
+	b.lite = false;
+	b.tick_scale = .25;
+	b.stability = -.1;
+	b.side = -1;
+	b.sit = 1;
+	b.velocity = Vec{-2.058072, .349350} * 4;
+	const Vec positions[COUNT] = {{527.163199,254.501876}, {524.217730,223.574543}, {533.457356,224.147575},
+		{542.981544,288.264038}, {552.967566,294.903545}, {528.985713,277.523409}, {529.091325,281.551424}, {528.919911,290.615542}};
+	const Vec velocities[COUNT] = {{-2.045799,.290162}, {-3.392962,.312226}, {-3.143081,.062634},
+		{-1.513299,.393137}, {-1.479088,.346137}, {-1.487233,.327426}, {-1.310504,.398888}, {.691418,.408414}};
+	for (int i = 0; i < COUNT; ++i) {
+		b.atoms[i].pos = b.atoms[i].stored = positions[i];
+		b.atoms[i].velocity = velocities[i] * 4;
+	}
+	Controls in;
+	in.recovery = RecoveryTrial::faster_support;
+	in.move = -1;
+	in.aim = {912, 526};
+	int walking = 0;
+	for (int i = 0; i < 150; ++i) {
+		const Vec last_root = b.pos;
+		const double last_torso = b.atoms[BODY].pos.y;
+		step(b, room, in);
+		require((b.pos - last_root).length() < 6, "recovering root teleported through the ledge");
+		require(b.atoms[BODY].pos.y - last_torso < 4, "pose pulled the torso down after recovery");
+		if (b.stand && b.atoms[BODY].pos.y + 8 < b.atoms[TOE].pos.y && b.pos.x < last_root.x) ++walking;
+	}
+	require(walking >= 10, "upside-down recovery failed to flow into walking");
+}
+
+static void rising_past_step() {
+	// Tick 7302. The player jumped alongside the tall step, below its top face.
+	const Room step_box{{1130, 560, 44, 86}};
+	Body distant({8000, 8000});
+	Body b({1119.9, 602.581586});
+	b.lite = false;
+	b.tick_scale = .25;
+	b.velocity = Vec{.23, -1.45} * 4;
+	Controls in;
+	in.recovery = RecoveryTrial::faster_support;
+	in.jump = true;
+	in.move = 1;
+	b.control(in, step_box, {&distant, &distant});
+	require(!b.stand && b.pos.x <= 1120 && b.pos.y > 600 && b.velocity.y < 0,
+			"a side contact put the jumping player on the top face");
+}
+
+static void walk_up_low_step() {
+	const Box floor{16, 646, 1248, 20}, step_box{207, 615, 96, 31};
+	const Room stairs{step_box, floor}; // Also exercise a different box order from Switchyard.
+	Controls input;
+	input.recovery = RecoveryTrial::faster_support;
+	input.aim = {500, 560};
+	auto walk = [&](const Room &room, int direction, bool duck = false, bool jump_midway = false) {
+		Body b({direction > 0 ? 106.0 : 404.0, 646});
+		b.lite = false;
+		b.tick_scale = .25;
+		input.crouch = duck;
+		input.jump = false;
+		input.move = 0;
+		for (int i = 0; i < 70; ++i) step(b, room, input);
+		input.move = direction;
+		for (int i = 0; i < 240; ++i) {
+			double y = b.pos.y;
+			step(b, room, input);
+			if (jump_midway && y - b.pos.y > 1 && !input.jump) {
+				input.jump = true;
+				step(b, room, input);
+				require(b.velocity.y < -4, "jump input was lost partway up the step");
+				return b;
+			}
+			require(y - b.pos.y <= 3.01, "step moved the root up in a single snap");
+			if (b.ledges && (direction > 0 ? b.pos.x > 217 : b.pos.x < 293)) break;
+		}
+		require(!jump_midway, "jump test never reached the step");
+		return b;
+	};
+	for (int direction : {-1, 1}) {
+		auto b = walk(stairs, direction);
+		require(b.ledges == 1 && b.stand && std::abs(b.pos.y - 616) < .01, "grounded walk failed at the 31 px step");
+	}
+	walk(stairs, 1, false, true);
+	const Room low_ceiling{floor, step_box, {207, 516, 96, 24}};
+	require(walk(low_ceiling, 1).ledges == 0, "walked up under an obstructed ceiling");
+	require(walk(low_ceiling, 1, true).ledges == 1, "crouched stride ignored sufficient headroom");
+	require(walk({floor, {207, 590, 96, 56}}, 1).ledges == 0, "walk treated a tall wall as a step");
+	require(walk({{16, 646, 180, 20}, step_box}, 1).ledges == 0, "walk climbed across an unsupported gap");
+}
+
 int main() {
+	walk_up_low_step();
+	rising_past_step();
+	inverted_platform_recovery();
+	recovery_trials();
 	penetration();
 	range_damage();
 	snagged_hand();

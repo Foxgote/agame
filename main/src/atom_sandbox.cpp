@@ -57,6 +57,8 @@ void AtomSandbox::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("equip", "slot"), &AtomSandbox::equip);
 	ClassDB::bind_method(D_METHOD("record"), &AtomSandbox::record);
 	ClassDB::bind_method(D_METHOD("configure_ray_range", "upgraded"), &AtomSandbox::configure_ray_range);
+	ClassDB::bind_method(D_METHOD("set_recovery_trial", "trial"), &AtomSandbox::set_recovery_trial);
+	ADD_SIGNAL(MethodInfo("recovery_sample", PropertyInfo(Variant::INT, "tick"), PropertyInfo(Variant::BOOL, "held"), PropertyInfo(Variant::FLOAT, "stability")));
 	ClassDB::bind_method(D_METHOD("set_ray_texture", "texture"), &AtomSandbox::set_ray_texture);
 	ClassDB::bind_method(D_METHOD("set_ray_clip", "clip"), &AtomSandbox::set_ray_clip);
 	ClassDB::bind_method(D_METHOD("set_ray_bolt", "texture"), &AtomSandbox::set_ray_bolt);
@@ -123,6 +125,9 @@ void AtomSandbox::configure_ray_range(bool upgraded) {
 	ray_range = true;
 	ray_upgraded = upgraded;
 	for (Body &body : bodies) body.track_wounds = true;
+}
+void AtomSandbox::set_recovery_trial(int trial) {
+	recovery_trial = std::clamp(trial, 0, static_cast<int>(RecoveryTrial::faster_support));
 }
 void AtomSandbox::reset_sandbox() {
 	if (capture.is_valid()) {
@@ -462,6 +467,7 @@ void AtomSandbox::advance_tick(double move, bool jump, bool duck, bool fall, boo
 	}
 	std::array<Controls, 3> inputs{};
 	inputs[0] = { std::clamp(move, -1.0, 1.0), jump, duck, fall, trigger, slot == 0, { aim.x, aim.y } };
+	if (recovery_trial >= 0) inputs[0].recovery = static_cast<RecoveryTrial>(recovery_trial);
 	for (int id = 1; id < 3; ++id) {
 		inputs[id].aim = bodies[0].atoms[BODY].pos;
 		inputs[id].fire = hostile && bodies[0].hp > 0 && (tick + id * 17 * steps_per_reference_tick()) % (42 * steps_per_reference_tick()) == 0;
@@ -505,6 +511,7 @@ void AtomSandbox::advance_tick(double move, bool jump, bool duck, bool fall, boo
 	if (capture.is_valid()) {
 		capture_tick(inputs);
 	}
+	if (recovery_trial >= 0) emit_signal("recovery_sample", tick, fall, bodies[0].stability);
 	queue_redraw();
 }
 
@@ -577,16 +584,24 @@ String AtomSandbox::record() {
 		String path = capture->get_path();
 		capture->flush();
 		capture.unref();
-		status = "Saved in user://captures";
+		status = recovery_trial >= 0 ? "Playground capture saved" : "Saved in user://captures";
 		UtilityFunctions::print("Atom capture: ", path);
 		return path;
 	}
 	String dir = ProjectSettings::get_singleton()->globalize_path("user://captures");
+	if (recovery_trial >= 0) {
+		String root = ProjectSettings::get_singleton()->globalize_path("res://");
+		String checkout = root.path_join("../..").simplify_path();
+		if (FileAccess::file_exists(checkout.path_join("main/CMakeLists.txt"))) {
+			dir = checkout.path_join("captures");
+		}
+	}
 	if (DirAccess::make_dir_recursive_absolute(dir) != OK) {
 		status = "Cannot create capture directory";
 		return {};
 	}
 	String prefix = steps_per_reference_tick() == 1 ? "atoms-" : "clock120-";
+	if (recovery_trial >= 0) prefix = "recovery120-" + String::num_int64(recovery_trial) + "-";
 	String path = dir.path_join(prefix + Time::get_singleton()->get_datetime_string_from_system().replace(":", "-") + "-" +
 			String::num_uint64(Time::get_singleton()->get_ticks_usec()) + ".csv");
 	capture = FileAccess::open(path, FileAccess::WRITE);
@@ -608,27 +623,35 @@ void AtomSandbox::capture_tick(const std::array<Controls, 3> &inputs) {
 		int weapon = id ? 1 : slot;
 		bool ray = ray_range && !id && weapon == 9;
 		const Ballistics *gun = weapon ? (ray ? &RAY_GUN[ray_upgraded] : &GUNS[weapon - 1]) : nullptr;
+		// Eight atom rows share all actor and weapon fields for this sample.
+		enum AtomColumn { NAME = 2, X, Y, VX, VY, BLOOD = 44 };
+		PackedStringArray row{ String::num_int64(tick), String::num_int64(id), "", "", "", "", "",
+				String::num(b.pos.x, 6), String::num(b.pos.y, 6), String::num(b.velocity.x * b.tick_scale, 6), String::num(b.velocity.y * b.tick_scale, 6),
+				String::num(b.hp, 4), String::num(b.stability, 5), String::num_int64(b.stand), String::num(in.move, 0),
+				String::num_int64(in.jump), String::num_int64(in.crouch), String::num_int64(in.fall), String::num_int64(in.fire),
+				String::num(in.aim.x, 3), String::num(in.aim.y, 3), String::num_int64(id ? 1 : slot), String::num_int64(b.shot_hits),
+				b.last_hit < 0 ? "" : BONE_NAMES[b.last_hit], String::num_int64(b.wall_hits), String::num_int64(shots), String::num_int64(impacts),
+				String::num(b.limb_hp[0], 4), String::num(b.limb_hp[1], 4), String::num(b.limb_hp[2], 4), String::num(b.limb_hp[3], 4),
+				String::num(b.sit, 4), String::num(b.side, 0), String::num(b.boost, 4), String::num_int64(b.kicks), String::num_int64(b.ledges),
+				String::num_int64(b.lite), String::num_int64(b.predicted),
+				String::num_int64(b.last_hit_connector), String::num(b.last_impact.x, 4), String::num(b.last_impact.y, 4),
+				String::num_int64(30 * steps_per_reference_tick()), String::num(double(tick) / (30 * steps_per_reference_tick()), 8),
+				String::num_int64(movement_revision()), "",
+				String::num_int64(b.broken_groups & 1), String::num_int64((b.broken_groups >> 1) & 1),
+				String::num_int64((b.broken_groups >> 2) & 1), String::num_int64((b.broken_groups >> 3) & 1),
+				ray ? (ray_upgraded ? "3" : "0") : "",
+				gun ? String::num(gun->power, 2) : "",
+				gun ? String::num_int64(gun->count) : "",
+				String::num_int64(body_passes), String::num_int64(wall_passes), String::num_int64(ricochets) };
 		for (int j = 0; j < COUNT; ++j) {
 			const Atom &a = b.atoms[j];
-			if (!capture->store_csv_line({ String::num_int64(tick), String::num_int64(id), BONE_NAMES[j],
-						String::num(a.pos.x, 6), String::num(a.pos.y, 6), String::num(a.velocity.x * b.tick_scale, 6), String::num(a.velocity.y * b.tick_scale, 6),
-						String::num(b.pos.x, 6), String::num(b.pos.y, 6), String::num(b.velocity.x * b.tick_scale, 6), String::num(b.velocity.y * b.tick_scale, 6),
-						String::num(b.hp, 4), String::num(b.stability, 5), String::num_int64(b.stand), String::num(in.move, 0),
-						String::num_int64(in.jump), String::num_int64(in.crouch), String::num_int64(in.fall), String::num_int64(in.fire),
-						String::num(in.aim.x, 3), String::num(in.aim.y, 3), String::num_int64(id ? 1 : slot), String::num_int64(b.shot_hits),
-						b.last_hit < 0 ? "" : BONE_NAMES[b.last_hit], String::num_int64(b.wall_hits), String::num_int64(shots), String::num_int64(impacts),
-						String::num(b.limb_hp[0], 4), String::num(b.limb_hp[1], 4), String::num(b.limb_hp[2], 4), String::num(b.limb_hp[3], 4),
-						String::num(b.sit, 4), String::num(b.side, 0), String::num(b.boost, 4), String::num_int64(b.kicks), String::num_int64(b.ledges),
-						String::num_int64(b.lite), String::num_int64(b.predicted),
-						String::num_int64(b.last_hit_connector), String::num(b.last_impact.x, 4), String::num(b.last_impact.y, 4),
-						String::num_int64(30 * steps_per_reference_tick()), String::num(double(tick) / (30 * steps_per_reference_tick()), 8),
-						String::num_int64(steps_per_reference_tick() == 1 ? 1 : CLOCK_MOVEMENT_REVISION), String::num(b.blood[j], 4),
-						String::num_int64(b.broken_groups & 1), String::num_int64((b.broken_groups >> 1) & 1),
-						String::num_int64((b.broken_groups >> 2) & 1), String::num_int64((b.broken_groups >> 3) & 1),
-						ray ? (ray_upgraded ? "3" : "0") : "",
-						gun ? String::num(gun->power, 2) : "",
-						gun ? String::num_int64(gun->count) : "",
-						String::num_int64(body_passes), String::num_int64(wall_passes), String::num_int64(ricochets) })) {
+			row.set(NAME, BONE_NAMES[j]);
+			row.set(X, String::num(a.pos.x, 6));
+			row.set(Y, String::num(a.pos.y, 6));
+			row.set(VX, String::num(a.velocity.x * b.tick_scale, 6));
+			row.set(VY, String::num(a.velocity.y * b.tick_scale, 6));
+			row.set(BLOOD, String::num(b.blood[j], 4));
+			if (!capture->store_csv_line(row)) {
 				capture.unref();
 				status = "Capture write failed";
 				return;

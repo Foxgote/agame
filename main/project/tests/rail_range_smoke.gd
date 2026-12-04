@@ -125,11 +125,47 @@ func peak(capture: AudioEffectCapture) -> float:
 		amplitude = maxf(amplitude, maxf(absf(sample.x), absf(sample.y)))
 	return amplitude
 
+func rendered_image() -> Image:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image()
+
+func test_archive_rendering() -> void:
+	var effects = lab.effects
+	check(effects.instances != null, "archive blood clips loaded into the batch")
+	if DisplayServer.get_name() == "headless" or effects.instances == null: return
+	reset_range(true, true)
+	var before := await rendered_image()
+	effects.emit_flow(Vector2(580, 410), Vector2.ZERO, 1)
+	var after := await rendered_image()
+	var red := 0
+	for y in range(391, 429):
+		for x in range(562, 598):
+			var color := after.get_pixel(x, y)
+			if color.r > color.g * 2 and color != before.get_pixel(x, y): red += 1
+	check(red >= 4, "instanced archive blood renders red at the hit point")
+	reset_range(true, false)
+	var aim := Vector2(900, 580)
+	for i in 65: step(aim)
+	step(aim, true)
+	for i in 8: step(aim)
+	var sprites := await rendered_image()
+	lab.sandbox.set_ray_bolt(null)
+	lab.sandbox.queue_redraw()
+	var fallback := await rendered_image()
+	var changed := 0
+	for y in range(470, 642):
+		for x in range(150, 375):
+			if sprites.get_pixel(x, y) != fallback.get_pixel(x, y): changed += 1
+	check(changed > 150, "archive projectile renders in flight at the shot position")
+	reset_range(true, true)
+
 func run() -> void:
 	lab = load("res://ray_range.tscn").instantiate()
 	root.add_child(lab)
 	lab.sandbox.set_physics_process(false)
 	if "--check-archive" in OS.get_cmdline_user_args():
+		await test_archive_rendering()
 		var aim := Vector2(34, 584)
 		check(lab.sandbox.body_state(0).ray_frame == 2, "archive gun displays its ready frame")
 		check(lab.discharge.stream is AudioStreamMP3 and lab.impact.stream is AudioStreamMP3, "both archive sounds are loaded")
