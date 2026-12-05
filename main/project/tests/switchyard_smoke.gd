@@ -3,6 +3,7 @@ extends SceneTree
 var course: Node
 var failures := 0
 var capture_run := false
+var capture_path := ""
 
 
 func _initialize() -> void:
@@ -42,10 +43,12 @@ func _run() -> void:
 	course.set("platformer_course", true)
 	root.add_child(course)
 	capture_run = "--capture" in OS.get_cmdline_user_args()
-	if capture_run and str(course.call("start_course_capture")).is_empty():
-		printerr("Could not start benchmark recording")
-		quit(1)
-		return
+	if capture_run:
+		capture_path = str(course.call("start_course_capture"))
+		if capture_path.is_empty():
+			printerr("Could not start benchmark recording")
+			quit(1)
+			return
 	await _frames(3)
 	_check(_state().grounded, "runner starts on the floor")
 
@@ -155,6 +158,10 @@ func _run() -> void:
 
 	if capture_run:
 		course.call("stop_course_capture")
+		var checkout := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+		if not capture_path.begins_with(checkout.path_join("captures")):
+			failures += 1
+			printerr("FAIL: Switchyard capture is not in the repository captures folder")
 	elif failures == 0:
 		print("Switchyard movement, ragdoll, course, and weapons smoke checks passed")
 	quit(0 if failures == 0 else 1)

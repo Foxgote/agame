@@ -380,14 +380,14 @@ func toggle_pair_capture() -> void:
 		print(status_label.text)
 		_publish_tuning_status("capture")
 		return
-	var directory := ProjectSettings.globalize_path("user://captures")
+	var directory := _capture_directory()
 	var dir_error := DirAccess.make_dir_recursive_absolute(directory)
 	if dir_error != OK:
 		status_label.text = "Could not create paired capture directory."
 		push_error(status_label.text)
 		return
-	capture_path = "user://captures/paired-plains-%s-%d.csv" % [
-		Time.get_datetime_string_from_system().replace(":", "-"), Time.get_ticks_usec()]
+	capture_path = directory.path_join("paired-plains-%s-%d.csv" % [
+		Time.get_datetime_string_from_system().replace(":", "-"), Time.get_ticks_usec()])
 	capture_start_tick = pair_tick
 	pair_capture_active = true
 	status_label.text = "Recording a rolling paired capture (max %d ticks)." % LIVE_STREAM_LIMIT
@@ -396,6 +396,12 @@ func toggle_pair_capture() -> void:
 		status_label.text = "Could not create paired capture."
 		return
 	_publish_tuning_status("capture")
+
+func _capture_directory() -> String:
+	var checkout := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	if FileAccess.file_exists(checkout.path_join("main/CMakeLists.txt")):
+		return checkout.path_join("captures")
+	return ProjectSettings.globalize_path("user://captures")
 
 func _capture_header() -> PackedStringArray:
 	var header := PackedStringArray([

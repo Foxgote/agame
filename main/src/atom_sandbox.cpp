@@ -1,5 +1,6 @@
 #include "atom_sandbox.h"
 #include "switchyard_armory.h"
+#include "capture_path.h"
 #include <algorithm>
 #include <godot_cpp/classes/canvas_item_material.hpp>
 #include <godot_cpp/classes/dir_access.hpp>
@@ -9,7 +10,6 @@
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
-#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/classes/xml_parser.hpp>
@@ -592,11 +592,11 @@ String AtomSandbox::record() {
 		String path = capture->get_path();
 		capture->flush();
 		capture.unref();
-		status = "Saved in user://captures";
+		status = "Saved capture: " + path.get_file();
 		UtilityFunctions::print("Atom capture: ", path);
 		return path;
 	}
-	String dir = ProjectSettings::get_singleton()->globalize_path("user://captures");
+	String dir = switchyard_paths::capture_directory();
 	if (DirAccess::make_dir_recursive_absolute(dir) != OK) {
 		status = "Cannot create capture directory";
 		return {};

@@ -1,9 +1,9 @@
 #include "physics_test_chamber.h"
+#include "capture_path.h"
 
 #include <godot_cpp/classes/config_file.hpp>
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -37,8 +37,6 @@ constexpr Setting SETTINGS[] = {
 	{ "ragdoll_recovery_speed", &CourseTuning::ragdoll_recovery_speed, 0.01f, 2000.0f },
 };
 constexpr const char *TUNING_PATH = "res://switchyard_tuning.cfg";
-constexpr const char *CAPTURE_DIR = "user://captures";
-
 String csv_flag(bool p_enabled) {
 	return p_enabled ? "1" : "0";
 }
@@ -88,8 +86,7 @@ String PhysicsTestChamber::start_course_capture() {
 	if (course_capture.is_valid()) {
 		return course_capture->get_path();
 	}
-	ProjectSettings *project = ProjectSettings::get_singleton();
-	const String capture_dir = project->globalize_path(CAPTURE_DIR);
+	const String capture_dir = switchyard_paths::capture_directory();
 	if (DirAccess::make_dir_recursive_absolute(capture_dir) != OK) {
 		course_capture_status = "Could not create captures folder";
 		return String();
@@ -136,7 +133,7 @@ void PhysicsTestChamber::stop_course_capture() {
 	const String path = course_capture->get_path();
 	course_capture->flush();
 	course_capture_status = course_capture->get_error() == OK
-			? "Capture saved to user://captures"
+			? "Capture saved"
 			: "Could not finish saving capture";
 	UtilityFunctions::print(course_capture_status, " (", path, ")");
 	course_capture.unref();

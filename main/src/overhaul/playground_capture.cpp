@@ -1,8 +1,8 @@
 #include "playground_node.h"
+#include "../capture_path.h"
 
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/os.hpp>
-#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -13,10 +13,7 @@ void OverhaulPlayground::toggle_capture() {
 		finish_capture();
 		return;
 	}
-	auto *project = ProjectSettings::get_singleton();
-	const String checkout = project->globalize_path("res://").path_join("../..").simplify_path();
-	const String dir = FileAccess::file_exists(checkout.path_join("main/CMakeLists.txt"))
-			? checkout.path_join("captures") : project->globalize_path("user://captures");
+	const String dir = switchyard_paths::capture_directory();
 	capture_path = String();
 	if (DirAccess::make_dir_recursive_absolute(dir) != OK) {
 		capture_status = "Could not create captures folder";

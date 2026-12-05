@@ -159,6 +159,9 @@ func run() -> void:
 	var path: String = sandbox.record()
 	for i in 4: step()
 	check(sandbox.record() == path and path.get_file().begins_with("clock120-"), "separate clock capture")
+	var checkout := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	check(path.begins_with(checkout.path_join("captures")),
+			"clock capture is saved in the repository captures folder")
 	var csv := FileAccess.open(path, FileAccess.READ)
 	if csv:
 		var header := csv.get_csv_line()

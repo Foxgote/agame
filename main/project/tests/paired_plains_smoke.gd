@@ -67,7 +67,12 @@ func run() -> void:
 	pair.advance_pair(STEP, 0, false, false, false, false)
 	var capture_path: String = pair.capture_path
 	pair.toggle_pair_capture()
-	var absolute_path := ProjectSettings.globalize_path(capture_path)
+	var checkout := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	check(capture_path.begins_with(checkout.path_join("captures")),
+			"paired capture is saved in the repository captures folder")
+	var absolute_path := capture_path
+	if absolute_path.begins_with("user://"):
+		absolute_path = ProjectSettings.globalize_path(absolute_path)
 	var capture := FileAccess.open(absolute_path, FileAccess.READ)
 	check(capture != null, "paired capture is written")
 	if capture:
@@ -114,7 +119,9 @@ func run() -> void:
 	for i in 1205:
 		pair.advance_pair(STEP, 0, false, false, false, false)
 	pair.toggle_pair_capture()
-	var bounded_capture_path := ProjectSettings.globalize_path(pair.capture_path)
+	var bounded_capture_path: String = pair.capture_path
+	if bounded_capture_path.begins_with("user://"):
+		bounded_capture_path = ProjectSettings.globalize_path(bounded_capture_path)
 	var bounded_capture := FileAccess.open(bounded_capture_path, FileAccess.READ)
 	check(bounded_capture != null, "P capture writes a rolling-window snapshot")
 	if bounded_capture:

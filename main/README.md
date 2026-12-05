@@ -6,9 +6,11 @@ The new [Articulation lab](../docs/ARTICULATION_LAB.md) is a separate playable 1
 
 Open [Parkour Plains](project/parkour_plains.tscn) and press **F6** for a flat baseline using Clockwork-matched run tuning. Its [smoke test](project/tests/parkour_plains_smoke.gd) checks run-up, stopping and reversal. Floodworks retains its faster course-specific run profile.
 
-Open [Paired Plains](project/paired_plains.tscn) and press **F6** to compare Clockwork and Parkour side by side with shared 120 Hz inputs. The always-on live stream at `project/.godot/paired-live-stream.csv` is overwritten twice per second and retains only the newest 1,200 ticks (10 seconds). **P** saves the same bounded rolling window as a paired CSV under `user://captures`; **F3** opens Parkour tuning and **R** resets both. **X** maps to Clockwork fall and Parkour Relax.
+Open [Paired Plains](project/paired_plains.tscn) and press **F6** to compare Clockwork and Parkour side by side with shared 120 Hz inputs. The always-on live stream at `project/.godot/paired-live-stream.csv` is overwritten twice per second and retains only the newest 1,200 ticks (10 seconds). **P** saves the same bounded rolling window as a paired CSV in the repository's `captures/` folder; **F3** opens Parkour tuning and **R** resets both. **X** maps to Clockwork fall and Parkour Relax.
 
 While Paired Plains is running, live tuning commands can be written to the local ignored file `project/.godot/paired-live-tuning.json` as `{"sequence":1,"values":{"relax_horizontal_drag":150}}`. Increase `sequence` for each command; the scene applies recognized F3 values on its next poll and writes the applied settings and tick to `project/.godot/paired-live-status.json`. This bridge is local-file only and opens no network listener.
+
+Captures from paired, Clockwork, Parkour, and Switchyard scenes go to the repository's `captures/` folder when run from a checkout. Outside a checkout, they fall back to `user://captures`.
 
 Open [Floodworks](project/armed_parkour.tscn) and press **F6** for the 5,140 px parkour course. Run either way through the spillway gaps, take the upper gantries or the lower passage, back-jump into the amber wall in Brace bay, then take the high launch or the return steps in Drop well. At Brace bay, aim right, press **A + Space**, release Space, then tap it again when **Braced** appears. Use **X + mouse** and fire during the push-off.
 
