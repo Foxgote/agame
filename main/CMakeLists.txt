@@ -43,6 +43,9 @@ target_include_directories(overhaul_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/s
 add_executable(clockwork_xpbd_check EXCLUDE_FROM_ALL tests/clockwork_xpbd_check.cpp src/pb2_body.cpp src/overhaul/solver.cpp src/overhaul/terrain.cpp src/overhaul/hand_plant.cpp src/overhaul/armed_control.cpp)
 target_include_directories(clockwork_xpbd_check PRIVATE src)
 
+add_executable(clockwork_exact_parity_check EXCLUDE_FROM_ALL tests/clockwork_exact_parity_check.cpp src/pb2_body.cpp src/overhaul/solver.cpp src/overhaul/terrain.cpp src/overhaul/hand_plant.cpp src/overhaul/armed_control.cpp)
+target_include_directories(clockwork_exact_parity_check PRIVATE src)
+
 # Drop DLL into the Godot project bin folder
 set(OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/project/bin")
 
