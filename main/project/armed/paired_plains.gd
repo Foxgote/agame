@@ -5,6 +5,8 @@ const PARKOUR_SCENE := preload("res://parkour_plains.tscn")
 @export var candidate_scene: PackedScene
 @export var candidate_label := "PARKOUR"
 const VIEW_SIZE := Vector2i(640, 360)
+# Same scale and framing, independent physical hip targets.
+const PHYSICAL_CAMERA_OFFSET := Vector2(100, -120)
 const LIVE_STREAM_LIMIT := 1200
 const LIVE_STREAM_WRITE_INTERVAL := 0.5
 const TUNING_KEYS := [
@@ -103,6 +105,7 @@ func _ready() -> void:
 		parity_error.add_theme_font_size_override("font_size", 16)
 		add_child(parity_error)
 		_update_parity_view(false)
+	_update_pair_cameras()
 	_ensure_tuning_command_file()
 	write_live_stream_snapshot()
 	_publish_tuning_status("scene")
@@ -196,7 +199,7 @@ func _physics_process(delta: float) -> void:
 		Input.is_physical_key_pressed(KEY_E), null, Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 
 func advance_pair(delta: float, move: float, jump: bool, crouch: bool, relax: bool, plant: bool, shared_aim: Variant = null, trigger: bool = false) -> void:
-	var clock_aim: Vector2 = clockwork.get_local_mouse_position() if shared_aim == null else shared_aim
+	var clock_aim: Vector2 = _shared_mouse_aim() if shared_aim == null else shared_aim
 	var exact := candidate_scene != null
 	clockwork.advance_tick(move, jump, crouch, relax, trigger if exact else false, clock_aim)
 	shared_cursor = clock_aim
@@ -204,15 +207,39 @@ func advance_pair(delta: float, move: float, jump: bool, crouch: bool, relax: bo
 	parkour.set_cursor(clock_aim if exact else parkour.get_local_mouse_position())
 	parkour.advance(delta, move, jump, crouch, relax, plant, trigger if exact else false)
 	pair_tick += 1
-	clock_camera.position.x = clockwork.body_state(0).position.x + 100
-	if exact:
-		parkour_camera.position = clock_camera.position
+	_update_pair_cameras()
 	_update_parity_view(true)
 	_append_live_stream_row(_make_pair_row(move, jump, crouch, relax, plant))
 	capture_reset = false
 
-# Render both bodies with the same assets, scale and world camera. The
-# reference data is consumed ONLY here, after independent simulation.
+# With independent view origins, sample the hovered pane in world coordinates.
+# Both simulations still receive exactly the same absolute aim point.
+func _shared_mouse_aim() -> Vector2:
+	if parity_right != null:
+		var container := parkour_viewport.get_parent() as SubViewportContainer
+		if container.get_global_rect().has_point(get_global_mouse_position()):
+			return parkour.get_local_mouse_position()
+	return clockwork.get_local_mouse_position()
+
+func _update_pair_cameras() -> void:
+	if parity_left != null and parity_right != null:
+		var reference: Dictionary = clockwork.body_state(0)
+		var physical: Dictionary = parkour.armed_frame()
+		var points: PackedVector2Array = physical.physical
+		if reference.atoms.size() > 0 and points.size() > 0:
+			clock_camera.position = Vector2(reference.atoms[0]) + PHYSICAL_CAMERA_OFFSET
+			parkour_camera.position = points[0] + PHYSICAL_CAMERA_OFFSET
+			# Make the camera transform current before the next input sample.
+			clock_camera.force_update_scroll()
+			parkour_camera.force_update_scroll()
+		return
+	# Preserve the camera policy in the older and exact comparison scenes.
+	clock_camera.position.x = clockwork.body_state(0).position.x + 100
+	if candidate_scene != null:
+		parkour_camera.position = clock_camera.position
+
+# Render both bodies with the same assets and scale. Reference points are
+# consumed only by the display and scoring paths, never by the physical solver.
 func _reference_points(a: Dictionary) -> PackedVector2Array:
 	var p := PackedVector2Array()
 	p.resize(12)
@@ -266,6 +293,7 @@ func reset_pair() -> void:
 	parity_sum = 0.0
 	parity_ticks = 0
 	_update_parity_view(false)
+	_update_pair_cameras()
 	capture_reset = true
 
 func _ensure_tuning_command_file() -> void:
