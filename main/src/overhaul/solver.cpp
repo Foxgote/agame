@@ -371,13 +371,22 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 	}
 	// Re-evaluate previous contacts against the current gravity before consuming them.
 	measure(gravity, terrain);
-	if (armed) {
+	const bool new_clockwork = armed && armed->tuning.clockwork_controller;
+	if (new_clockwork) {
+		drive_clockwork(dt, gravity, terrain, in);
+	} else if (armed) {
 		drive_armed(dt, gravity, terrain, in);
 	} else {
 		prepare_plant(terrain, in);
 		drive(dt, gravity, in);
 	}
-	const bool clockwork_relax = armed && armed->clockwork_plains_mode && in.relax;
+	const bool clockwork_relax = armed && !new_clockwork && armed->clockwork_plains_mode && in.relax;
+	// The Low carry factor changes displacement per native velocity unit. In
+	// the new mode velocity is actual displacement/sec, so scale acceleration
+	// consistently after the one-time entry conversion. Do not use the old
+	// explicit-Euler/reconstruction branch (it loses gravity in free fall).
+	const Vec step_gravity = new_clockwork && armed->clockwork_carry_active ? gravity * 1.25 : gravity;
+	if (new_clockwork) armed->clockwork_head_impact = 0;
 	if (armed) {
 		for (size_t i = 0; i < points.size(); ++i) {
 			points[i].radius = definition.points[i].radius;
@@ -399,7 +408,7 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 				p.p += p.v * dt;
 				p.v += gravity * dt;
 			} else {
-				p.v += gravity * dt;
+				p.v += step_gravity * dt;
 				p.p += p.v * dt;
 			}
 		}
@@ -436,6 +445,9 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 			const double vn = p.v.dot(h.normal);
 			const auto &material = terrain[h.surface].material;
 			const double approach_speed = -incoming.dot(h.normal);
+			if (new_clockwork && (i == 2 || i == 3)) {
+				armed->clockwork_head_impact = std::max(armed->clockwork_head_impact, approach_speed);
+			}
 			const double rebound = clockwork_relax
 					? std::max(0.0, approach_speed) * .5
 					: approach_speed > 45 ? material.restitution * approach_speed : 0;
@@ -490,7 +502,15 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 		}
 	}
 	finish_plant(dt);
-	if (armed && armed->clockwork_plains_mode && armed->clockwork_root_active &&
+	if (new_clockwork) {
+		// Compatibility telemetry only: derived from the solved body. Never
+		// correct positions, velocities or support after contact resolution.
+		const Vec up = gravity.unit() * -1;
+		armed->clockwork_root_position = points[definition.hip].p - up * 34;
+		armed->clockwork_root_velocity = points[definition.hip].v * (1.0 / 30);
+		armed->clockwork_supported = facts.supported;
+	}
+	if (armed && !new_clockwork && armed->clockwork_plains_mode && armed->clockwork_root_active &&
 			armed->wall < 0 && !plant.attached &&
 			armed->push_time <= 0) {
 		const double motor_use = facts.motor_use;

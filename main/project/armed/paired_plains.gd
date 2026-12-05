@@ -2,6 +2,8 @@ extends Control
 
 const CLOCKWORK_SCENE := preload("res://clockwork_plains.tscn")
 const PARKOUR_SCENE := preload("res://parkour_plains.tscn")
+@export var candidate_scene: PackedScene
+@export var candidate_label := "PARKOUR"
 const VIEW_SIZE := Vector2i(640, 360)
 const LIVE_STREAM_LIMIT := 1200
 const LIVE_STREAM_WRITE_INTERVAL := 0.5
@@ -11,7 +13,7 @@ const TUNING_KEYS := [
 	"mouse_sweep_assist", "sampled_steering", "atom_self_collision", "mouse_sweep_gain",
 	"air_roll_speed", "air_roll_acceleration", "forward_air_roll_scale", "ragdoll_pose_retention",
 	"relaxed_region_profile", "relax_pelvis_chest_weight", "relax_neck_head_weight", "relax_knee_weight",
-	"relax_foot_weight", "relax_free_arm_weight", "relax_weapon_arm_weight", "brace_duration"]
+	"relax_foot_weight", "relax_free_arm_weight", "relax_weapon_arm_weight", "brace_duration", "clockwork_low_carry"]
 
 var clockwork: Node
 var parkour: OverhaulPlayground
@@ -69,7 +71,8 @@ func _ready() -> void:
 
 	var parkour_container := _create_viewport_container(Vector2(640, 180))
 	parkour_viewport = parkour_container.get_child(0) as SubViewport
-	parkour = PARKOUR_SCENE.instantiate() as OverhaulPlayground
+	var scene := candidate_scene if candidate_scene != null else PARKOUR_SCENE
+	parkour = scene.instantiate() as OverhaulPlayground
 	parkour.set_process(false)
 	parkour.set_process_unhandled_input(false)
 	parkour_viewport.add_child(parkour)
@@ -109,7 +112,7 @@ func _create_header() -> void:
 	left_title.add_theme_font_size_override("font_size", 20)
 	add_child(left_title)
 	var right_title := Label.new()
-	right_title.text = "PARKOUR"
+	right_title.text = candidate_label
 	right_title.position = Vector2(658, 145)
 	right_title.add_theme_font_size_override("font_size", 20)
 	add_child(right_title)

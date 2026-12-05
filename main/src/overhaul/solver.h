@@ -107,6 +107,9 @@ using HumanoidPose = std::array<Vec, 12>;
 inline constexpr const char *particle_names[] = {"hip","chest","neck","head","free_knee","free_foot","lead_knee","lead_foot","free_elbow","free_hand","weapon_elbow","weapon_hand"};
 inline constexpr const char *phase_names[] = {"Ground","Air","Wall reach","Wall brace","Push-off","Relax","Prepare","Landing"};
 struct ArmedTuning {
+	// Explicit experimental policy; never selected by terrain shape.
+	bool clockwork_controller = false;
+	bool clockwork_low_carry = true;
 	double run_speed = 200;
 	double run_acceleration = 1600;
 	double air_acceleration = 145;
@@ -136,6 +139,11 @@ struct ArmedTuning {
 	double brace_duration = .72;
 };
 struct ArmedControl {
+	// New Clockwork policy owns commands, not a second physical position.
+	bool clockwork_initialized = false, clockwork_carry_used = false, clockwork_carry_active = false;
+	int clockwork_carry_events = 0;
+	double clockwork_recovery_age = 0, clockwork_head_impact = 0, clockwork_jump_lock = 0;
+	Vec clockwork_command_delta{}, clockwork_limb_delta{};
 	std::array<HumanoidPose, PoseCount> poses;
 	std::array<int, 10> limit_facing{1,1,1,1,1,1,1,1,1,1};
 	HumanoidPose target{}, previous_target{}, relax_pose{};
@@ -200,6 +208,7 @@ private:
 	void measure(Vec gravity, const std::vector<Surface> &terrain);
 	void drive(double dt, Vec gravity, const Input &input);
 	void drive_armed(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &input);
+	void drive_clockwork(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &input);
 	void solve_self_contacts();
 	struct CrestFloor { Vec normal; double gap, traction; };
 	std::optional<CrestFloor> crest_floor(double dt, Vec up, const std::vector<Surface> &terrain);

@@ -163,6 +163,13 @@ Dictionary OverhaulPlayground::armed_frame() const {
 	d["clockwork_root_position"] = cast_vec(a->clockwork_root_position);
 	d["clockwork_root_velocity"] = cast_vec(a->clockwork_root_velocity);
 	d["clockwork_root_active"] = a->clockwork_root_active;
+	d["clockwork_controller"] = a->tuning.clockwork_controller;
+	d["clockwork_low_carry"] = a->tuning.clockwork_low_carry;
+	d["clockwork_carry_active"] = a->clockwork_carry_active;
+	d["clockwork_carry_events"] = a->clockwork_carry_events;
+	d["clockwork_head_impact"] = a->clockwork_head_impact;
+	d["clockwork_command_delta"] = cast_vec(a->clockwork_command_delta);
+	d["clockwork_limb_delta"] = cast_vec(a->clockwork_limb_delta);
 	d["targets"] = target;
 	d["surfaces"] = surfaces;
 	d["normals"] = normals;
@@ -201,7 +208,17 @@ void OverhaulPlayground::set_armed_tuning(const godot::String &name, double valu
 		return;
 	}
 	auto &tuning = a->tuning;
-	if (name == "run_speed") tuning.run_speed = std::clamp(value, 0.0, 800.0);
+	if (name == "clockwork_controller") {
+		if (tuning.clockwork_controller != (value >= .5)) {
+			tuning.clockwork_controller = value >= .5;
+			a->clockwork_initialized = false;
+		}
+	}
+	else if (name == "clockwork_low_carry") {
+		tuning.clockwork_low_carry = value >= .5;
+		if (!tuning.clockwork_low_carry) a->clockwork_carry_active = false;
+	}
+	else if (name == "run_speed") tuning.run_speed = std::clamp(value, 0.0, 800.0);
 	else if (name == "run_acceleration") tuning.run_acceleration = std::clamp(value, 0.0, 8000.0);
 	else if (name == "air_acceleration") tuning.air_acceleration = std::clamp(value, 0.0, 3000.0);
 	else if (name == "relax_air_acceleration") tuning.relax_air_acceleration = std::clamp(value, 0.0, 3000.0);

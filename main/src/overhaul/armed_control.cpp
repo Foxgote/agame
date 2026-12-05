@@ -319,6 +319,9 @@ void Body::update_wall(double dt, Vec up, bool standing, bool relaxed, const std
 }
 
 bool Body::apply_shot_boost(Vec direction, Vec up) {
+	// Ordinary X carry, the old gun-assist experiment and reference sword
+	// boost are distinct. Isolate no-shot locomotion in the new controller.
+	if (armed && armed->tuning.clockwork_controller) return false;
 	if (!armed || up.length() < .5 || facts.supported ||
 			facts.velocity.dot(up) <= 0 || direction.length() < 1e-9 || armed->self_boost_charge <= 0) {
 		return false;
@@ -742,3 +745,7 @@ void Body::track_armed_pose(double dt, Vec up, const Input &in, const std::vecto
 	a.has_target = true;
 }
 } // namespace overhaul
+
+// Keep existing native build/replay source lists valid. This independent
+// control policy is compiled in the same translation unit as drive_armed.
+#include "clockwork_controller.inl"
