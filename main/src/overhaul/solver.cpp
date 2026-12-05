@@ -14,6 +14,9 @@ double wrap(double a) {
 double approach(double a, double b, double step) {
 	return a + std::clamp(b - a, -step, step);
 }
+double clockwork_brake(double speed) {
+	return std::copysign(std::max(0.0, std::abs(speed) * (5.0 / 6) - 15.0), speed);
+}
 bool directly_linked(const Rig &rig, int a, int b) {
 	return std::any_of(rig.links.begin(), rig.links.end(), [a, b](const Link &link) {
 		return (link.a == a && link.b == b) || (link.a == b && link.b == a);
@@ -374,13 +377,31 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 		prepare_plant(terrain, in);
 		drive(dt, gravity, in);
 	}
+	const bool clockwork_relax = armed && armed->clockwork_plains_mode && in.relax;
+	if (armed) {
+		for (size_t i = 0; i < points.size(); ++i) {
+			points[i].radius = definition.points[i].radius;
+		}
+		if (clockwork_relax) {
+			constexpr int parkour_points[] = { 0, 5, 7, 9, 11, 1, 2, 3 };
+			constexpr double clockwork_radii[] = { 7, 6, 6, 3, 3, 8, 8, 8 };
+			for (size_t i = 0; i < std::size(parkour_points); ++i) {
+				points[parkour_points[i]].radius = clockwork_radii[i];
+			}
+		}
+	}
 	for (int i = 0; i < int(points.size()); ++i) {
 		auto &p = points[i];
 		safe[i] = p.previous = p.p;
 		hits[i].count = 0;
 		if (p.inverse_mass > 0) {
-			p.v += gravity * dt;
-			p.p += p.v * dt;
+			if (clockwork_relax) {
+				p.p += p.v * dt;
+				p.v += gravity * dt;
+			} else {
+				p.v += gravity * dt;
+				p.p += p.v * dt;
+			}
 		}
 	}
 	solve_contacts(terrain);
@@ -415,13 +436,23 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 			const double vn = p.v.dot(h.normal);
 			const auto &material = terrain[h.surface].material;
 			const double approach_speed = -incoming.dot(h.normal);
-			const double rebound = approach_speed > 45 ? material.restitution * approach_speed : 0;
+			const double rebound = clockwork_relax
+					? std::max(0.0, approach_speed) * .5
+					: approach_speed > 45 ? material.restitution * approach_speed : 0;
 			p.v += h.normal * std::max(0.0, rebound - vn);
-			const Vec tangent = h.normal.perp();
-			const double normal_impulse_per_mass = std::max(h.depth / dt, rebound - vn);
-			const double slip = p.v.dot(tangent);
-			const double kinetic = material.kinetic_friction * normal_impulse_per_mass;
-			p.v += tangent * (std::abs(slip) <= material.static_friction * normal_impulse_per_mass ? -slip : std::clamp(-slip, -kinetic, kinetic));
+			if (clockwork_relax) {
+				if (std::abs(h.normal.x) > .5) {
+					p.v.y = clockwork_brake(p.v.y);
+				} else {
+					p.v.x = clockwork_brake(p.v.x);
+				}
+			} else {
+				const Vec tangent = h.normal.perp();
+				const double normal_impulse_per_mass = std::max(h.depth / dt, rebound - vn);
+				const double slip = p.v.dot(tangent);
+				const double kinetic = material.kinetic_friction * normal_impulse_per_mass;
+				p.v += tangent * (std::abs(slip) <= material.static_friction * normal_impulse_per_mass ? -slip : std::clamp(-slip, -kinetic, kinetic));
+			}
 		}
 	}
 	if (armed && armed->tuning.atom_self_collision) {
