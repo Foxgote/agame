@@ -235,7 +235,8 @@ int main(int argc,char **argv){
 		}
 		return failures?1:0;
 	}
-	if(argc==2&&std::string(argv[1])=="--recovery"){
+	if(argc==2&&(std::string(argv[1])=="--recovery"||std::string(argv[1])=="--recovery-2s")){
+		const int recovery_seconds=std::string(argv[1])=="--recovery-2s"?2:1;
 		// Same finite room and spawn height as the Godot playground, including
 		// wall-adjacent spawns. Exercise both runtime step rates, eight fixed
 		// cursor directions, three X hold times, and ground/air releases.
@@ -259,7 +260,7 @@ int main(int argc,char **argv){
 			if(jump){in.jump=true;step(hz/10);in.jump=false;}
 			in.relax=true;step(hold*hz/120);
 			check(xp.armed_state()->recovering,"X did not enter relax");
-			in.relax=false;in.move=0;step(hz);
+			in.relax=false;in.move=0;step(hz*recovery_seconds);
 			const auto &p=xp.particles();
 			const double upright=(p[1].p-p[0].p).unit().dot({0,-1});
 			const double x=p[0].p.x;

@@ -477,14 +477,14 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 		drive(dt, gravity, in);
 	}
 	const bool clockwork_relax = armed && !new_clockwork && armed->clockwork_plains_mode && in.relax;
-	// Low carry converts native velocity to displacement/sec. The physical
-	// rig needs a separate effective acceleration: its pose and constraint
-	// dynamics do not reproduce the reference root/atom momentum transfer.
-	// Calibrated against the held jump-X and turning traces; leave active
-	// gravity, the legacy controller and the exact reference unchanged.
-	constexpr double physical_ragdoll_gravity_scale = .86;
-	const Vec step_gravity = new_clockwork && armed->clockwork_carry_active
-		? gravity * (physical ? physical_ragdoll_gravity_scale : 1.25) : gravity;
+	// Gameplay calibration for the independent physical profile only.
+	// At the paired scene's 450 px/s^2 input, active gravity is 480 and
+	// ragdoll gravity is 420. Preserve the caller's direction and magnitude
+	// scaling; the reference and other controllers keep their original gravity.
+	const bool carrying = new_clockwork && armed->clockwork_carry_active;
+	const double gravity_scale = physical ? (carrying ? 14.0/15 : 16.0/15)
+		: carrying ? 1.25 : 1.0;
+	const Vec step_gravity = gravity * gravity_scale;
 	if (new_clockwork) armed->clockwork_head_impact = 0;
 	if (armed) {
 		for (size_t i = 0; i < points.size(); ++i) {

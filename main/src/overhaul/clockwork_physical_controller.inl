@@ -123,16 +123,15 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	bool launched=false;
 	if(standing){
 		const double along=velocity.dot(tangent)/30;
-		const double requested=clockwork_ground_brake(along,fraction)+movement*(2-a.clockwork_sit*.75)*1.5*clockwork_ground_gain(fraction)*(t.run_acceleration/1600);
+		const double requested=clockwork_ground_brake(along,fraction)+movement*(2-a.clockwork_sit*.75)*1.5*clockwork_ground_gain(fraction)*(t.run_acceleration/1600)*1.055;
 		command(tangent*((requested-along)*30));
 		if(!settling&&(in.jump||a.buffer>0)&&a.clockwork_jump_lock<=0&&(foot_support||floor_gap<=39)){
 			a.buffer=0;
 			if(movement*along>0&&std::abs(along)>.3)command(tangent*(movement*30));
 			const double jump_strength=std::max(.65,strength);
 			const double extra=t.parity_takeoff_extension*jump_strength;
-			// Calibrate the dynamic-particle launch against the held-jump trace.
-			// The root-driven reference rises farther at the same nominal speed.
-			const double physical_launch=t.jump_speed*(13.0/12)*jump_strength;
+			// Physical gameplay launch: 270 px/s at the nominal 240 setting.
+			const double physical_launch=t.jump_speed*(9.0/8)*jump_strength;
 			command(up*std::max(0.0,physical_launch+extra-velocity.dot(up)));
 			a.physical_extra_takeoff=extra;a.physical_takeoff_time=1.0/30;
 			a.clockwork_jump_lock=.16;a.since_foot_support=1;standing=false;launched=true;
