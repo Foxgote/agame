@@ -96,9 +96,23 @@ void Body::reset(Vec origin) {
 	authority = 1;
 	phase = jump_age = 0;
 	jump_held = jumping = false;
-	measure({}, {});
+	exact_world.reset();
+	if (armed && armed->tuning.clockwork_exact && points.size()==12) {
+		exact_world.emplace(clockwork_compat::Vec{origin.x,origin.y+34});
+		sync_clockwork_exact(true);
+	} else {
+		measure({}, {});
+	}
 }
 void Body::impulse(Vec dv) {
+	if (exact_world) {
+		auto &b=exact_world->bodies[0];
+		const clockwork_compat::Vec native{dv.x/30,dv.y/30};
+		b.velocity+=native;
+		for(auto &atom:b.atoms)atom.velocity+=native;
+		sync_clockwork_exact(false);
+		return;
+	}
 	for (auto &p : points) {
 		if (p.inverse_mass > 0) {
 			p.v += dv;
@@ -369,6 +383,17 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 	if (!(dt > 0) || !std::isfinite(dt)) {
 		return;
 	}
+	// Exact profile is the sole dynamics authority. The 12 points are a
+	// read-only presentation of eight solved atoms and four derived bends.
+	// It is deliberately scoped to the fixed 120 Hz Clockwork Plains room.
+	if (exact_world && armed && armed->tuning.clockwork_exact) {
+		if (std::abs(dt-1.0/120)>1e-10 || gravity.x!=0 || gravity.y!=450) return;
+		exact_world->step(in.move,in.jump,in.crouch,in.relax,in.fire,{in.cursor.x,in.cursor.y});
+		sync_clockwork_exact(false);
+		armed->phase=in.relax?ArmedPhase::Relax:armed->recovering?ArmedPhase::Prepare:
+			facts.supported?ArmedPhase::Ground:ArmedPhase::Air;
+		return;
+	}
 	// Re-evaluate previous contacts against the current gravity before consuming them.
 	measure(gravity, terrain);
 	const bool new_clockwork = armed && armed->tuning.clockwork_controller;
@@ -531,3 +556,5 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 }
 
 } // namespace overhaul
+
+#include "clockwork_compat_world.inl"

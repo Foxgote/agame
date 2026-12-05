@@ -20,7 +20,7 @@ Vector2 view(Vec p) {
 } //namespace
 
 void OverhaulPlayground::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("advance", "seconds", "move", "jump", "crouch", "relax", "plant"), &OverhaulPlayground::advance, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("advance", "seconds", "move", "jump", "crouch", "relax", "plant", "fire"), &OverhaulPlayground::advance, DEFVAL(false), DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("sample"), &OverhaulPlayground::sample);
 	ClassDB::bind_method(D_METHOD("reset"), &OverhaulPlayground::reset);
 	ClassDB::bind_method(D_METHOD("set_armed_mode","enabled"), &OverhaulPlayground::set_armed_mode);
@@ -74,10 +74,10 @@ void OverhaulPlayground::_unhandled_input(const Ref<InputEvent> &event) {
 			toggle_capture();
 			break;
 		case KEY_G:
-			gravity_mode = (gravity_mode + 1) % 5;
+			if(!body.exact_state()) gravity_mode = (gravity_mode + 1) % 5;
 			break;
 		case KEY_F:
-			hz = hz == 120 ? 60 : 120;
+			if(!body.exact_state()) hz = hz == 120 ? 60 : 120;
 			break;
 		case KEY_H:
 			debug = !debug;
@@ -106,10 +106,10 @@ void OverhaulPlayground::_process(double delta) {
 	auto input = Input::get_singleton();
 	auto held = [&](Key k) { return input->is_physical_key_pressed(k); };
 	const double move = int(held(KEY_D) || held(KEY_RIGHT)) - int(held(KEY_A) || held(KEY_LEFT));
-	advance(delta, move, held(KEY_SPACE) || held(KEY_W) || held(KEY_UP), held(KEY_S) || held(KEY_DOWN), held(KEY_X), held(KEY_E));
+	advance(delta, move, held(KEY_SPACE) || held(KEY_W) || held(KEY_UP), held(KEY_S) || held(KEY_DOWN), held(KEY_X), held(KEY_E), input->is_mouse_button_pressed(MOUSE_BUTTON_LEFT));
 }
 
-void OverhaulPlayground::advance(double seconds, double move, bool jump, bool crouch, bool relax, bool plant) {
+void OverhaulPlayground::advance(double seconds, double move, bool jump, bool crouch, bool relax, bool plant, bool fire) {
 	if (seconds <= 0 || !std::isfinite(seconds)) {
 		return;
 	}
@@ -119,7 +119,7 @@ void OverhaulPlayground::advance(double seconds, double move, bool jump, bool cr
 	if (count) {
 		const auto start = std::chrono::steady_clock::now();
 		for (int i = 0; i < count; ++i) {
-			const overhaul::Input input{ move, jump || pending_jump, crouch, relax, plant, {cursor.x,cursor.y}, pending_cursor };
+			const overhaul::Input input{ move, jump || pending_jump, crouch, relax, plant, {cursor.x,cursor.y}, pending_cursor, fire };
 			body.step(dt, gravity(), terrain, input);
 			pending_cursor = false;
 			pending_jump = false;

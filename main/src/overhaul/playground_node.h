@@ -39,7 +39,7 @@ public:
 	void _draw() override;
 	void _unhandled_input(const godot::Ref<godot::InputEvent> &event) override;
 	void reset();
-	void advance(double seconds, double move, bool jump, bool crouch, bool relax, bool plant = false);
+	void advance(double seconds, double move, bool jump, bool crouch, bool relax, bool plant = false, bool fire = false);
 	godot::Dictionary sample() const;
 	void set_armed_mode(bool enabled);
 	bool is_armed_mode() const { return body.armed_state() != nullptr; }

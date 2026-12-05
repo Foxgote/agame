@@ -173,15 +173,18 @@ func _physics_process(delta: float) -> void:
 		Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP),
 		Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN),
 		Input.is_physical_key_pressed(KEY_X),
-		Input.is_physical_key_pressed(KEY_E))
+		Input.is_physical_key_pressed(KEY_E), null, Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 
-func advance_pair(delta: float, move: float, jump: bool, crouch: bool, relax: bool, plant: bool) -> void:
-	var clock_aim: Vector2 = clockwork.get_local_mouse_position()
-	clockwork.advance_tick(move, jump, crouch, relax, false, clock_aim)
-	parkour.set_cursor(parkour.get_local_mouse_position())
-	parkour.advance(delta, move, jump, crouch, relax, plant)
+func advance_pair(delta: float, move: float, jump: bool, crouch: bool, relax: bool, plant: bool, shared_aim: Variant = null, trigger: bool = false) -> void:
+	var clock_aim: Vector2 = clockwork.get_local_mouse_position() if shared_aim == null else shared_aim
+	var exact := candidate_scene != null
+	clockwork.advance_tick(move, jump, crouch, relax, trigger if exact else false, clock_aim)
+	parkour.set_cursor(clock_aim if exact else parkour.get_local_mouse_position())
+	parkour.advance(delta, move, jump, crouch, relax, plant, trigger if exact else false)
 	pair_tick += 1
 	clock_camera.position.x = clockwork.body_state(0).position.x + 100
+	if exact:
+		parkour_camera.position = clock_camera.position
 	_append_live_stream_row(_make_pair_row(move, jump, crouch, relax, plant))
 	capture_reset = false
 

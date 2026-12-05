@@ -1,5 +1,6 @@
 #pragma once
 
+#include "clockwork_compat_core.h"
 #include <array>
 #include <cmath>
 #include <optional>
@@ -66,6 +67,7 @@ struct Input {
 	bool jump = false, crouch = false, relax = false, plant = false;
 	Vec cursor{};
 	bool cursor_updated = true;
+	bool fire = false;
 };
 struct Tuning {
 	int iterations = 10;
@@ -109,6 +111,7 @@ inline constexpr const char *phase_names[] = {"Ground","Air","Wall reach","Wall 
 struct ArmedTuning {
 	// Explicit experimental policy; never selected by terrain shape.
 	bool clockwork_controller = false;
+	bool clockwork_exact = false;
 	bool clockwork_low_carry = true;
 	double run_speed = 200;
 	double run_acceleration = 1600;
@@ -189,6 +192,7 @@ public:
 	bool apply_shot_boost(Vec direction, Vec up);
 	void set_poses(const std::array<HumanoidPose, PoseCount> &poses) { armed->poses = poses; }
 	const ArmedControl *armed_state() const { return armed ? &*armed : nullptr; }
+	const clockwork_compat::World *exact_state() const { return exact_world ? &*exact_world : nullptr; }
 	ArmedControl *armed_control() { return armed ? &*armed : nullptr; }
 
 private:
@@ -199,6 +203,8 @@ private:
 	std::vector<double> lengths, limits, motors, targets, target_rates;
 	Facts facts;
 	std::optional<ArmedControl> armed;
+	std::optional<clockwork_compat::World> exact_world;
+	void sync_clockwork_exact(bool initial);
 	HandPlant plant;
 	Vec grip_lambda;
 	double overload_time = 0;
