@@ -143,9 +143,65 @@ int replay_capture(const char *path,int start_tick,const overhaul::ArmedTuning &
 	std::cout<<"RECOVERY "<<passed<<'/'<<releases<<" passed; "<<failed<<" failed; "<<incomplete<<" incomplete; premature_ground_frames "<<premature<<'\n';
 	return failed||premature||!releases||incomplete?1:0;
 }
+// Reconstructed input schedules from paired-plains 2026-12-06T03-08-58
+// and 03-09-07. Exact button transitions, sparse world cursor keyframes.
+// This is an independent reference comparison, not a full CSV state replay.
+int jump_x_benchmark(const overhaul::ArmedTuning &t){
+	double loss=0;
+	int releases=0,recovered=0,invalid=0;
+	for(int test=0;test<2;++test){
+		overhaul::Body xp(overhaul::clockwork_physical_rig());
+		xp.enable_armed();xp.armed_control()->tuning=t;xp.reset({640,612});
+		pb2::Body ref({640,646}),distant({8000,8000});ref.lite=false;ref.tick_scale=.25;
+		double sum=0,angles=0,minx=1e9,minr=1e9,rotx=0,rotr=0,ax=0,ar=0;
+		double normal_x=1e9,normal_r=1e9,start_x=0,start_r=0;
+		int n=0,release=-1;bool was=false,ready=false;
+		for(int k=-240;k<(test?799:717);++k){
+			overhaul::Input in;in.cursor={test?1677.:1680.,556};
+			if(test){
+				constexpr int ts[]={0,189,213,289,330,390,473,483,523,585,630,690,799};
+				constexpr double xs[]={1677,1677,1679,1713,1747,1792,1792,1783,1751,1682,1630,1569,1569};
+				for(int j=1;j<13;++j)if(k>=ts[j-1]&&k<ts[j]){in.cursor.x=xs[j-1]+(xs[j]-xs[j-1])*(k-ts[j-1])/(ts[j]-ts[j-1]);break;}
+				in.jump=(k>=189&&k<209)||(k>=473&&k<487);
+				in.move=k>=199&&k<291?1:k>=473&&k<523?-1:0;
+				in.relax=(k>=213&&k<289)||(k>=483&&k<585);
+			}else{
+				in.jump=(k>=129&&k<217)||(k>=339&&k<361);
+				in.relax=k>=357&&k<457;
+			}
+			pb2::Controls old{in.move,in.jump,in.crouch,in.relax,false,false,{in.cursor.x,in.cursor.y},.9};
+			ref.integrate(room,false);ref.solve(room);ref.control(old,room,{&distant,&distant});ref.constrain_atom_motion(room);
+			xp.step(dt,{0,450},terrain,in);
+			check(!xp.exact_state()&&xp.armed_state()->physical_steps==static_cast<unsigned long long>(k+241),"jump-X solver bypass");
+			const auto &p=xp.particles();
+			for(const auto &q:p)check(q.inverse_mass>0&&std::isfinite(q.p.x)&&std::isfinite(q.p.y)&&std::isfinite(q.v.x)&&std::isfinite(q.v.y),"invalid jump-X particle");
+			const auto h=ref.atoms[pb2::TOE].pos,c=ref.atoms[pb2::BODY].pos;
+			const double xx=std::atan2(p[1].p.x-p[0].p.x,p[0].p.y-p[1].p.y),rr=std::atan2(c.x-h.x,h.y-c.y);
+			if(k>=0){sum+=std::pow(p[0].p.x-h.x,2)+std::pow(p[0].p.y-h.y,2);angles+=std::pow(std::remainder(xx-rr,2*pi)*180/pi,2);++n;}
+			if(!test&&k==128){start_x=p[0].p.y;start_r=h.y;}
+			if(!test&&k>=129&&k<339){normal_x=std::min(normal_x,p[0].p.y);normal_r=std::min(normal_r,h.y);}
+			if(in.relax){
+				if(!was){if(release>=0&&!ready)++invalid;release=-1;rotx=rotr=0;minx=minr=1e9;}
+				else{rotx+=std::remainder(xx-ax,2*pi);rotr+=std::remainder(rr-ar,2*pi);}
+				minx=std::min(minx,p[0].p.y);minr=std::min(minr,h.y);
+			}
+			if(was&&!in.relax){release=k;ready=false;++releases;std::cout<<"X release "<<test<<':'<<k<<" apex_y "<<minx<<'/'<<minr<<" turn_deg "<<rotx*180/pi<<'/'<<rotr*180/pi<<'\n';}
+			if(release>=0&&!ready&&std::abs(xx)<=15*pi/180&&p[0].p.y<626&&xp.state().supported){ready=true;++recovered;std::cout<<"upright after "<<(k-release)*dt<<" s\n";}
+			was=in.relax;ax=xx;ar=rr;
+		}
+		if(release>=0&&!ready)++invalid;
+		if(!test)std::cout<<"normal jump rise "<<start_x-normal_x<<'/'<<start_r-normal_r<<'\n';
+		const double pos=std::sqrt(sum/n),rot=std::sqrt(angles/n);loss+=pos+.25*rot;
+		std::cout<<"jump-X case "<<test<<" hip_rms_px "<<pos<<" torso_rms_deg "<<rot<<'\n';
+	}
+	std::cout<<"JUMP_X_LOSS "<<loss/2<<" recovered "<<recovered<<'/'<<releases<<'\n';
+	return invalid||recovered!=releases?1:0;
+}
+
 }
 int main(int argc,char **argv){
 	overhaul::ArmedTuning t;t.clockwork_physical=true;
+	if(argc==2&&std::string(argv[1])=="--jump-x")return jump_x_benchmark(t);
 	if(argc>=3&&std::string(argv[1])=="--capture"){
 		try{return replay_capture(argv[2],argc>=4?std::stoi(argv[3]):-1,t);}
 		catch(const std::exception &e){std::cerr<<"INVALID capture: "<<e.what()<<'\n';return 2;}
