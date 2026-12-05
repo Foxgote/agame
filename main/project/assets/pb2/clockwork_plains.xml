@@ -1,0 +1,8 @@
+<room>
+  <box x="-5000" y="646" w="10000" h="10000" m="0"/>
+  <box x="-5050" y="-2000" w="50" h="2646" m="0"/>
+  <box x="5000" y="-2000" w="50" h="2646" m="0"/>
+  <player x="640" y="646" tox="0" toy="0" hea="100" hmax="100" team="0" side="1" char="1" incar="-1" botaction="0" ondeath="-1"/>
+  <enemy x="-2000" y="646" tox="0" toy="0" hea="100" hmax="100" team="1" side="-1" char="2" incar="-1" botaction="0" ondeath="-1"/>
+  <enemy x="3000" y="646" tox="0" toy="0" hea="100" hmax="100" team="1" side="-1" char="2" incar="-1" botaction="0" ondeath="-1"/>
+</room>

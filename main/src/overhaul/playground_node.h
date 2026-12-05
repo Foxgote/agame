@@ -16,6 +16,8 @@ class OverhaulPlayground : public godot::Node2D {
 	int64_t ticks = 0;
 	bool debug = true, pending_jump = false, armed_freefall = false;
 	godot::Vector2 cursor{650, 490};
+	godot::Vector2 last_viewport_cursor{};
+	bool pending_cursor = false;
 	int shots = 0, dummy_hits = 0;
 	overhaul::Vec gravity() const;
 	godot::Ref<godot::FileAccess> capture;
@@ -45,7 +47,7 @@ public:
 	bool is_armed_freefall() const { return armed_freefall; }
 	bool install_armed_course(const godot::PackedVector2Array &endpoints, const godot::PackedByteArray &braceable, godot::Vector2 spawn);
 	void set_course_checkpoint(godot::Vector2 spawn);
-	void set_cursor(godot::Vector2 point) { cursor = point; }
+	void set_cursor(godot::Vector2 point) { cursor = point; pending_cursor = true; }
 	godot::Dictionary rig_description() const;
 	bool install_poses(const godot::Array &poses);
 	godot::Dictionary armed_frame() const;

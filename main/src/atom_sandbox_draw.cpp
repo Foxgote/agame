@@ -217,7 +217,7 @@ void AtomSandbox::_draw() {
 		draw_rect(rect, Color::hex(0x344d59ff));
 		draw_rect(rect, Color::hex(0x65818bff), false, 1);
 		draw_line(rect.position, rect.position + Vector2(b.w, 0), mint, 2);
-		for (double x = b.x + 10; x < b.x + b.w - 5; x += 32) {
+		for (double x = std::max(b.x + 10, 10.0); x < std::min(b.x + b.w - 5, 1270.0); x += 32) {
 			draw_circle(Vector2(x, b.y + 8), 1.6, Color(.08, .13, .16));
 		}
 	}
@@ -245,8 +245,10 @@ void AtomSandbox::_draw() {
 		}
 		draw_circle(screen(r.p), std::max(2.0, r.radius), r.ray ? Color::hex(0xffffffff) : shot_color(r.slot));
 	}
-	label(24, 40, "SWITCHYARD", 31, text);
-	label(26, 68, (milky ? String("Milky") : String("PB2")) + (steps_per_reference_tick() == 1 ? "  /  Orbital sandbox" : "  /  Clock sandbox"), 16, muted);
+	label(24, 40, empty_plains ? "CLOCKWORK PLAINS" : "SWITCHYARD", 31, text);
+	label(26, 68, (milky ? String("Milky") : String("PB2")) +
+			(empty_plains ? String("  /  Empty plains") : String()) +
+			(steps_per_reference_tick() == 1 ? "  /  Orbital sandbox" : "  /  Clock sandbox"), 16, muted);
 	String gun_name = slot ? String(switchyard::WEAPONS[slot - 1].name) : String("PSI blades");
 	if (ray_range && slot == 9) gun_name = "Ray Gun C-01y";
 	if (slot == 7) gun_name = "CS-BNG";

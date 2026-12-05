@@ -14,6 +14,11 @@ double wrap(double a) {
 double approach(double a, double b, double step) {
 	return a + std::clamp(b - a, -step, step);
 }
+bool directly_linked(const Rig &rig, int a, int b) {
+	return std::any_of(rig.links.begin(), rig.links.end(), [a, b](const Link &link) {
+		return (link.a == a && link.b == b) || (link.a == b && link.b == a);
+	});
+}
 } //namespace
 
 Rig humanoid() {
@@ -71,6 +76,7 @@ void Body::reset(Vec origin) {
 		*armed = ArmedControl{};
 		armed->poses = poses;
 		armed->tuning = settings;
+		armed->clockwork_root_position = origin + Vec{ 0, 35 };
 	}
 	for (int i = 0; i < int(points.size()); ++i) {
 		const auto &p = definition.points[i];
@@ -322,6 +328,40 @@ void Body::solve_contacts(const std::vector<Surface> &terrain) {
 	}
 }
 
+void Body::solve_self_contacts() {
+	for (int i = 0; i < int(points.size()); ++i) {
+		auto &a = points[i];
+		for (int j = i + 1; j < int(points.size()); ++j) {
+			auto &b = points[j];
+			if (directly_linked(definition, i, j)) {
+				continue;
+			}
+			const double weight = a.inverse_mass + b.inverse_mass;
+			const double rest_distance = (definition.points[j].rest - definition.points[i].rest).length();
+			const double minimum = std::min(a.radius + b.radius, rest_distance);
+			if (weight == 0 || minimum <= 0) {
+				continue;
+			}
+			Vec delta = b.p - a.p;
+			const double distance = delta.length();
+			if (distance >= minimum) {
+				continue;
+			}
+			if (distance > 1e-9) {
+				delta = delta * (1 / distance);
+			} else {
+				delta = (definition.points[j].rest - definition.points[i].rest).unit();
+				if (delta.length() == 0) {
+					delta = { 1, 0 };
+				}
+			}
+			const double correction = minimum - distance;
+			a.p += delta * (-correction * a.inverse_mass / weight);
+			b.p += delta * (correction * b.inverse_mass / weight);
+		}
+	}
+}
+
 void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &in) {
 	if (!(dt > 0) || !std::isfinite(dt)) {
 		return;
@@ -359,6 +399,9 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 			solve_plant(dt);
 		}
 		solve_contacts(terrain);
+		if (armed && armed->tuning.atom_self_collision) {
+			solve_self_contacts();
+		}
 	}
 	for (int i = 0; i < int(points.size()); ++i) {
 		auto &p = points[i];
@@ -381,6 +424,33 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 			p.v += tangent * (std::abs(slip) <= material.static_friction * normal_impulse_per_mass ? -slip : std::clamp(-slip, -kinetic, kinetic));
 		}
 	}
+	if (armed && armed->tuning.atom_self_collision) {
+		for (int i = 0; i < int(points.size()); ++i) {
+			const auto &a = points[i];
+			for (int j = i + 1; j < int(points.size()); ++j) {
+				const auto &b = points[j];
+				const double weight = a.inverse_mass + b.inverse_mass;
+				if (weight == 0 || directly_linked(definition, i, j)) {
+					continue;
+				}
+				const Vec delta = b.p - a.p;
+				const double rest_distance = (definition.points[j].rest - definition.points[i].rest).length();
+				const double minimum = std::min(a.radius + b.radius, rest_distance);
+				const double distance = delta.length();
+				if (minimum <= 0 || distance > minimum + 1e-3) {
+					continue;
+				}
+				const Vec normal = distance > 1e-9 ? delta.unit()
+						: (definition.points[j].rest - definition.points[i].rest).unit();
+				const double closing_speed = (b.v - a.v).dot(normal);
+				if (closing_speed < 0) {
+					const double impulse = -closing_speed / weight;
+					points[i].v += normal * (-impulse * a.inverse_mass);
+					points[j].v += normal * (impulse * b.inverse_mass);
+				}
+			}
+		}
+	}
 	measure(gravity, terrain);
 	for (int i = 0; i < int(motors.size()); ++i) {
 		const double cap = motor_cap(definition.joints[i], dt);
@@ -389,6 +459,24 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 		}
 	}
 	finish_plant(dt);
+	if (armed && armed->clockwork_plains_mode && armed->clockwork_root_active &&
+			armed->wall < 0 && !plant.attached &&
+			armed->push_time <= 0) {
+		const double motor_use = facts.motor_use;
+		const Vec target_hip = armed->clockwork_root_position - Vec{ 0, 35 };
+		const Vec position_delta = target_hip - points[definition.hip].p;
+		const Vec velocity_delta = armed->clockwork_root_velocity * 30 - points[definition.hip].v;
+		for (auto &p : points) {
+			p.p += position_delta;
+			p.previous += position_delta;
+			p.v += velocity_delta;
+		}
+		measure(gravity, terrain);
+		facts.supported = armed->clockwork_supported;
+		facts.support_normal = facts.supported ? Vec{ 0, -1 } : Vec{};
+		facts.traction = facts.supported ? 1 : 0;
+		facts.motor_use = motor_use;
+	}
 }
 
 } // namespace overhaul

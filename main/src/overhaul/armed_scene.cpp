@@ -158,6 +158,11 @@ Dictionary OverhaulPlayground::armed_frame() const {
 	}
 	d["points"] = pose;
 	d["physical"] = physical;
+	d["hip_position"] = cast_vec(body.particles()[0].p);
+	d["hip_velocity"] = cast_vec(body.particles()[0].v);
+	d["clockwork_root_position"] = cast_vec(a->clockwork_root_position);
+	d["clockwork_root_velocity"] = cast_vec(a->clockwork_root_velocity);
+	d["clockwork_root_active"] = a->clockwork_root_active;
 	d["targets"] = target;
 	d["surfaces"] = surfaces;
 	d["normals"] = normals;
@@ -174,6 +179,12 @@ Dictionary OverhaulPlayground::armed_frame() const {
 	d["spin_authority"] = a->spin_authority;
 	d["pose_authority"] = a->pose_authority;
 	d["pose_error"] = a->pose_error;
+	d["relax_air_acceleration"] = a->tuning.relax_air_acceleration;
+	d["relax_horizontal_drag"] = a->tuning.relax_horizontal_drag;
+	d["atom_self_collision"] = a->tuning.atom_self_collision;
+	d["sampled_steering"] = a->tuning.sampled_steering;
+	d["mouse_sweep_gain"] = a->tuning.mouse_sweep_gain;
+	d["sampled_sweep_rate"] = a->sampled_rate;
 	d["overlay"] = debug;
 	d["shots"] = shots;
 	d["dummy_hits"] = dummy_hits;
@@ -193,13 +204,21 @@ void OverhaulPlayground::set_armed_tuning(const godot::String &name, double valu
 	if (name == "run_speed") tuning.run_speed = std::clamp(value, 0.0, 800.0);
 	else if (name == "run_acceleration") tuning.run_acceleration = std::clamp(value, 0.0, 8000.0);
 	else if (name == "air_acceleration") tuning.air_acceleration = std::clamp(value, 0.0, 3000.0);
+	else if (name == "relax_air_acceleration") tuning.relax_air_acceleration = std::clamp(value, 0.0, 3000.0);
+	else if (name == "relax_horizontal_drag") tuning.relax_horizontal_drag = std::clamp(value, 0.0, 3000.0);
 	else if (name == "jump_speed") tuning.jump_speed = std::clamp(value, 0.0, 800.0);
 	else if (name == "push_out") tuning.push_out = std::clamp(value, 0.0, 800.0);
 	else if (name == "push_up") tuning.push_up = std::clamp(value, 0.0, 800.0);
 	else if (name == "turn_speed") tuning.turn_speed = std::clamp(value, 0.0, 25.0);
 	else if (name == "turn_acceleration") tuning.turn_acceleration = std::clamp(value, 0.0, 100.0);
 	else if (name == "mouse_sweep_assist") tuning.mouse_sweep_assist = value >= .5;
-	else if (name == "mouse_sweep_gain") tuning.mouse_sweep_gain = std::clamp(value, 0.0, 1.0);
+	else if (name == "atom_self_collision") tuning.atom_self_collision = value >= .5;
+	else if (name == "sampled_steering") {
+		tuning.sampled_steering = value >= .5;
+		a->has_pointer_sample = a->gesture_seen = false;
+		a->cursor_elapsed = a->sampled_rate = 0;
+	}
+	else if (name == "mouse_sweep_gain") tuning.mouse_sweep_gain = std::clamp(value, 0.0, 1.4);
 	else if (name == "air_roll_speed") tuning.air_roll_speed = std::clamp(value, 0.0, 20.0);
 	else if (name == "air_roll_acceleration") tuning.air_roll_acceleration = std::clamp(value, 0.0, 100.0);
 	else if (name == "forward_air_roll_scale") tuning.forward_air_roll_scale = std::clamp(value, 0.0, 1.0);

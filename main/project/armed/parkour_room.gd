@@ -2,10 +2,23 @@ extends "wall_room.gd"
 
 const Course = preload("parkour_course.gd")
 const SPAWN_OFFSET := Vector2(0,-35)
+# Floodworks keeps its course-tuned run profile; flat plains uses shared defaults.
+const CALIBRATED_TUNING := {
+	"run_speed": 245.0,
+	"run_acceleration": 2550.0,
+	"air_roll_speed": 1.3577767512585464,
+	"mouse_sweep_gain": 0.4966616560272723,
+	"turn_acceleration": 38.58818388950881,
+	"relax_air_acceleration": 300.0,
+	"atom_self_collision": 1.0,
+}
 var course := Course.new()
 var checkpoint := 0
 var finished := false
 var look_ahead := 0.0
+
+func get_tuning_profile() -> Dictionary:
+	return CALIBRATED_TUNING
 
 func _ready() -> void:
 	super()
@@ -66,7 +79,7 @@ func update_camera(delta: float) -> void:
 
 func controls_text(phase: String, capture: String) -> String:
 	var location: String="Course complete" if finished else Course.STATIONS[checkpoint]
-	return "Floodworks   /   %s     ·     %s     %s\nA/D  Move     Space  Jump     X + mouse  Tumble     Click  Fire\nR  Retry pad     [ / ]  Change pad     P  Record     H  Rig     F2  Poses     F3  Tuning" % [location,phase,capture]
+	return "Floodworks   /   %s     ·     %s     %s\nA/D  Move / air-steer     Space  Jump     X + A/D  Air boost     X + mouse  Tumble     Click  Fire\nR  Retry pad     [ / ]  Change pad     P  Record     H  Rig     F2  Poses     F3  Tuning" % [location,phase,capture]
 
 func range_targets() -> PackedVector2Array:
 	return PackedVector2Array(Course.TARGETS)

@@ -65,6 +65,7 @@ struct Input {
 	double move = 0;
 	bool jump = false, crouch = false, relax = false, plant = false;
 	Vec cursor{};
+	bool cursor_updated = true;
 };
 struct Tuning {
 	int iterations = 10;
@@ -106,15 +107,19 @@ using HumanoidPose = std::array<Vec, 12>;
 inline constexpr const char *particle_names[] = {"hip","chest","neck","head","free_knee","free_foot","lead_knee","lead_foot","free_elbow","free_hand","weapon_elbow","weapon_hand"};
 inline constexpr const char *phase_names[] = {"Ground","Air","Wall reach","Wall brace","Push-off","Relax","Prepare","Landing"};
 struct ArmedTuning {
-	double run_speed = 245;
-	double run_acceleration = 2550;
+	double run_speed = 200;
+	double run_acceleration = 1600;
 	double air_acceleration = 145;
-	double jump_speed = 342;
+	double relax_air_acceleration = 0;
+	double relax_horizontal_drag = 180;
+	double jump_speed = 240;
 	double push_out = 305;
 	double push_up = 365;
 	double turn_speed = 7.5;
 	double turn_acceleration = 27;
 	bool mouse_sweep_assist = true;
+	bool sampled_steering = false;
+	bool atom_self_collision = false;
 	double mouse_sweep_gain = .2;
 	double air_roll_speed = 5.5;
 	double air_roll_acceleration = 45;
@@ -145,6 +150,14 @@ struct ArmedControl {
 	int uphill_surface = -1;
 	bool recovering = true, boot_ready = false, hand_contact = false, foot_contact = false, has_target = false;
 	Vec previous_cursor{};
+	Vec sampled_cursor{}, sampled_sight{};
+	double cursor_elapsed = 0, sampled_rate = 0, relax_release_elapsed = 0;
+	double clockwork_sit = 0;
+	Vec clockwork_root_position{}, clockwork_root_velocity{};
+	double clockwork_takeoff_remaining = 0, clockwork_takeoff_speed = 0, clockwork_stability = 1;
+	bool clockwork_supported = false, clockwork_ceiling = false, clockwork_root_active = true;
+	bool clockwork_plains_mode = false;
+	bool has_pointer_sample = false, gesture_seen = false;
 	bool has_aim_sample = false, has_cursor_sample = false, mouse_sweep_active = false, has_relax_pose = false;
 	bool post_relax_wall_window = false;
 };
@@ -187,6 +200,7 @@ private:
 	void measure(Vec gravity, const std::vector<Surface> &terrain);
 	void drive(double dt, Vec gravity, const Input &input);
 	void drive_armed(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &input);
+	void solve_self_contacts();
 	struct CrestFloor { Vec normal; double gap, traction; };
 	std::optional<CrestFloor> crest_floor(double dt, Vec up, const std::vector<Surface> &terrain);
 	void update_wall(double dt, Vec up, bool standing, bool relaxed, const std::vector<Surface> &terrain);

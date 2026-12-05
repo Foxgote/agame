@@ -51,16 +51,20 @@ void ClockSandbox::_exit_tree() {
 }
 void AtomSandbox::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("reset_sandbox"), &AtomSandbox::reset_sandbox);
+	ClassDB::bind_method(D_METHOD("set_player_spawn", "spawn"), &AtomSandbox::set_player_spawn);
 	ClassDB::bind_method(D_METHOD("advance_tick", "move", "jump", "crouch", "fall", "fire", "aim"), &AtomSandbox::advance_tick);
 	ClassDB::bind_method(D_METHOD("advance_clock", "delta"), &AtomSandbox::advance_clock);
 	ClassDB::bind_method(D_METHOD("body_state", "index"), &AtomSandbox::body_state);
 	ClassDB::bind_method(D_METHOD("equip", "slot"), &AtomSandbox::equip);
 	ClassDB::bind_method(D_METHOD("record"), &AtomSandbox::record);
 	ClassDB::bind_method(D_METHOD("configure_ray_range", "upgraded"), &AtomSandbox::configure_ray_range);
+	ClassDB::bind_method(D_METHOD("set_empty_plains", "enabled"), &AtomSandbox::set_empty_plains);
+	ClassDB::bind_method(D_METHOD("is_empty_plains"), &AtomSandbox::is_empty_plains);
 	ClassDB::bind_method(D_METHOD("set_ray_texture", "texture"), &AtomSandbox::set_ray_texture);
 	ClassDB::bind_method(D_METHOD("set_ray_clip", "clip"), &AtomSandbox::set_ray_clip);
 	ClassDB::bind_method(D_METHOD("set_ray_bolt", "texture"), &AtomSandbox::set_ray_bolt);
 	ClassDB::bind_method(D_METHOD("surface_fraction", "start", "end"), &AtomSandbox::surface_fraction);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "empty_plains"), "set_empty_plains", "is_empty_plains");
 	ADD_SIGNAL(MethodInfo("surface_struck", PropertyInfo(Variant::INT, "tick")));
 	ADD_SIGNAL(MethodInfo("range_step", PropertyInfo(Variant::FLOAT, "seconds")));
 	ADD_SIGNAL(MethodInfo("target_hit", PropertyInfo(Variant::INT, "tick"), PropertyInfo(Variant::INT, "actor"), PropertyInfo(Variant::INT, "slot")));
@@ -101,7 +105,8 @@ void AtomSandbox::_ready() {
 	glow->connect("draw", callable_mp(this, &AtomSandbox::draw_bng_effects));
 	Ref<XMLParser> parser;
 	parser.instantiate();
-	ERR_FAIL_COND_MSG(parser->open("res://assets/pb2/switchyard.xml") != OK, "Cannot open the shared PB2 room.");
+	const String room_path = empty_plains ? "res://assets/pb2/clockwork_plains.xml" : "res://assets/pb2/switchyard.xml";
+	ERR_FAIL_COND_MSG(parser->open(room_path) != OK, "Cannot open the PB2 room.");
 	size_t actor = 0;
 	while (parser->read() == OK) {
 		if (parser->get_node_type() != XMLParser::NODE_ELEMENT) {
@@ -116,7 +121,7 @@ void AtomSandbox::_ready() {
 			spawns[actor++] = { value("x"), value("y") };
 		}
 	}
-	ERR_FAIL_COND_MSG(actor != spawns.size() || room.empty(), "Invalid Switchyard room geometry or actor list.");
+	ERR_FAIL_COND_MSG(actor != spawns.size() || room.empty(), "Invalid PB2 room geometry or actor list.");
 	reset_sandbox();
 }
 void AtomSandbox::configure_ray_range(bool upgraded) {
@@ -163,6 +168,14 @@ void AtomSandbox::reset_sandbox() {
 	pending_fall = false;
 	queue_redraw();
 	emit_signal("sandbox_reset");
+}
+bool AtomSandbox::set_player_spawn(Vector2 spawn) {
+	if (!spawn.is_finite()) {
+		return false;
+	}
+	spawns[0] = { spawn.x, spawn.y };
+	reset_sandbox();
+	return true;
 }
 void AtomSandbox::equip(int weapon) {
 	slot = std::clamp(weapon, 0, 9);

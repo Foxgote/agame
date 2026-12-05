@@ -30,6 +30,7 @@ class AtomSandbox : public godot::Node2D {
 	pb2::Room room;
 	std::minstd_rand blood_rng{1};
 	bool ray_range = false, ray_upgraded = true;
+	bool empty_plains = false;
 	std::array<pb2::Vec, 3> spawns{};
 	std::array<pb2::Body, 3> bodies;
 	std::array<std::array<int, 10>, 3> cooldown{};
@@ -94,10 +95,13 @@ public:
 	void _unhandled_input(const godot::Ref<godot::InputEvent> &event) override;
 	void _draw() override;
 	void reset_sandbox();
+	bool set_player_spawn(godot::Vector2 spawn);
 	void advance_tick(double move, bool jump, bool duck, bool fall, bool fire, godot::Vector2 aim);
 	godot::Dictionary body_state(int index) const;
 	void equip(int weapon);
 	void configure_ray_range(bool upgraded);
+	void set_empty_plains(bool enabled) { empty_plains = enabled; }
+	bool is_empty_plains() const { return empty_plains; }
 	void set_ray_texture(const godot::Ref<godot::Texture2D> &texture) { ray_sprite = texture; }
 	void set_ray_clip(const godot::Ref<godot::SpriteFrames> &clip) { ray_clip = clip; }
 	void set_ray_bolt(const godot::Ref<godot::Texture2D> &texture) { ray_bolt = texture; }

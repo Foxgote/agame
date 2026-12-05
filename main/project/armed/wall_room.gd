@@ -23,6 +23,8 @@ var last_tick := 0
 var tuning_panel := PanelContainer.new()
 var tuning_visible := false
 var freefall_mode := false
+var live_tuning := {}
+var tuning_controls := {}
 
 func _ready() -> void:
 	freefall_mode=lab.is_armed_freefall()
@@ -37,9 +39,21 @@ func _ready() -> void:
 	hud.position=Vector2(24,14)
 	hud.add_theme_font_size_override("font_size",17)
 	build_tuning_panel()
+	apply_tuning_profile()
 	reload_poses()
 
+func get_tuning_profile() -> Dictionary:
+	return {}
+
+func apply_tuning_profile() -> void:
+	var profile:=get_tuning_profile()
+	for key: String in profile:
+		lab.set_armed_tuning(key,float(profile[key]))
+		live_tuning[key]=float(profile[key])
+
 func build_tuning_panel() -> void:
+	live_tuning.clear()
+	tuning_controls.clear()
 	tuning_panel.visible=false
 	tuning_panel.position=Vector2(990,110)
 	tuning_panel.custom_minimum_size=Vector2(260,390)
@@ -62,17 +76,21 @@ func build_tuning_panel() -> void:
 	heading.text="Live tuning"
 	heading.add_theme_font_size_override("font_size",21)
 	box.add_child(heading)
-	add_slider(box,"Run speed","run_speed",245,100,500,5)
-	add_slider(box,"Ground acceleration","run_acceleration",2550,500,5000,50)
-	add_slider(box,"A/D air correction","air_acceleration",145,0,600,5)
-	add_slider(box,"Jump speed","jump_speed",342,100,600,5)
+	add_slider(box,"Gait speed","run_speed",200,100,500,5)
+	add_slider(box,"Clockwork ground-drive scale","run_acceleration",1600,500,5000,50)
+	add_slider(box,"Clockwork air-steer scale","air_acceleration",145,0,600,5)
+	add_slider(box,"X directional air boost","relax_air_acceleration",0,0,600,10)
+	add_slider(box,"Relax horizontal drag","relax_horizontal_drag",180,0,600,10)
+	add_slider(box,"Jump speed","jump_speed",240,100,600,5)
 	add_slider(box,"Wall push outward","push_out",305,100,600,5)
 	add_slider(box,"Wall push upward","push_up",365,100,700,5)
 	add_slider(box,"Gun self-boost strength","shot_boost_speed",180,0,600,10)
 	add_slider(box,"Mouse flip speed","turn_speed",7.5,0,20,.1)
 	add_slider(box,"Mouse flip acceleration","turn_acceleration",27,0,80,1)
 	add_check(box,"Use mouse sweep assist","mouse_sweep_assist",true)
-	add_slider(box,"Mouse sweep influence","mouse_sweep_gain",.2,0,1,.01)
+	add_check(box,"Sample-timed steering (trial)","sampled_steering",false)
+	add_check(box,"Prevent atom overlap","atom_self_collision",false)
+	add_slider(box,"Mouse sweep influence","mouse_sweep_gain",.2,0,1.4,.01)
 	add_slider(box,"A/D ragdoll roll","air_roll_speed",5.5,0,15,.1)
 	add_slider(box,"A/D roll acceleration","air_roll_acceleration",45,0,80,1)
 	add_slider(box,"Forward-facing A/D roll","forward_air_roll_scale",.35,0,1,.05)
@@ -99,10 +117,16 @@ func add_check(parent: VBoxContainer,title: String,key: String,initial: bool) ->
 	button.text=title
 	button.button_pressed=initial
 	button.toggled.connect(func(enabled):
-		lab.set_armed_tuning(key,1.0 if enabled else 0.0))
+		set_live_tuning(key,1.0 if enabled else 0.0))
+	live_tuning[key]=1.0 if initial else 0.0
+	tuning_controls[key]=button
 	parent.add_child(button)
 
 func add_slider(parent: VBoxContainer,title: String,key: String,initial: float,min_value: float,max_value: float,step: float) -> void:
+	var profile:=get_tuning_profile()
+	if profile.has(key):
+		initial=float(profile[key])
+		step=minf(step,.001)
 	var label:=Label.new()
 	label.text="%s: %.2f"%[title,initial]
 	parent.add_child(label)
@@ -112,16 +136,53 @@ func add_slider(parent: VBoxContainer,title: String,key: String,initial: float,m
 	slider.step=step
 	slider.value=initial
 	slider.value_changed.connect(func(value):
-		lab.set_armed_tuning(key,value)
-		label.text="%s: %.2f"%[title,value])
+		set_live_tuning(key,value))
+	live_tuning[key]=initial
+	tuning_controls[key]={"slider":slider,"label":label,"title":title}
 	parent.add_child(slider)
+
+func can_set_live_tuning(key: String,value: float) -> bool:
+	if not is_finite(value) or not tuning_controls.has(key):
+		return false
+	var control: Variant=tuning_controls[key]
+	if control is CheckButton:
+		return is_equal_approx(value,0.0) or is_equal_approx(value,1.0)
+	if control is Dictionary:
+		var slider: HSlider=control["slider"]
+		return value>=slider.min_value and value<=slider.max_value
+	return false
+
+func set_live_tuning(key: String,value: float) -> bool:
+	if not can_set_live_tuning(key,value):
+		push_error("Rejected live tuning value for %s: %s" % [key,value])
+		return false
+	var control: Variant=tuning_controls[key]
+	var applied_value := value
+	if control is CheckButton:
+		var enabled := value>=0.5
+		control.set_pressed_no_signal(enabled)
+		applied_value=1.0 if enabled else 0.0
+	else:
+		var slider: HSlider=control["slider"]
+		var label: Label=control["label"]
+		slider.set_value_no_signal(value)
+		applied_value=slider.value
+		label.text="%s: %.2f"%[control["title"],applied_value]
+	lab.set_armed_tuning(key,applied_value)
+	live_tuning[key]=applied_value
+	return true
 
 func reset_tuning() -> void:
 	lab.reset_armed_tuning()
+	apply_tuning_profile()
 	tuning_panel.queue_free()
 	tuning_panel=PanelContainer.new()
 	build_tuning_panel()
+	layout_tuning_panel()
 	tuning_panel.visible=true
+
+func layout_tuning_panel() -> void:
+	pass
 
 func reload_poses(path: String = "") -> bool:
 	var ids: PackedStringArray=lab.rig_description().ids

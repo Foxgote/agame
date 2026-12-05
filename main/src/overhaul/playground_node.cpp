@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
+#include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
@@ -41,7 +42,7 @@ void OverhaulPlayground::_bind_methods() {
 }
 
 Vec OverhaulPlayground::gravity() const {
-	return gravities[gravity_mode] * (is_armed_mode() ? 1.6 : 1.0);
+	return gravities[gravity_mode];
 }
 
 void OverhaulPlayground::reset() {
@@ -51,6 +52,7 @@ void OverhaulPlayground::reset() {
 	ticks = 0;
 	shots = dummy_hits = 0;
 	pending_jump = false;
+	pending_cursor = false;
 	queue_redraw();
 }
 
@@ -95,7 +97,12 @@ void OverhaulPlayground::_unhandled_input(const Ref<InputEvent> &event) {
 }
 
 void OverhaulPlayground::_process(double delta) {
-	if (is_armed_mode()) cursor = get_local_mouse_position();
+	if (is_armed_mode()) {
+		const Vector2 pointer = get_viewport()->get_mouse_position();
+		cursor = get_local_mouse_position();
+		pending_cursor |= pointer != last_viewport_cursor;
+		last_viewport_cursor = pointer;
+	}
 	auto input = Input::get_singleton();
 	auto held = [&](Key k) { return input->is_physical_key_pressed(k); };
 	const double move = int(held(KEY_D) || held(KEY_RIGHT)) - int(held(KEY_A) || held(KEY_LEFT));
@@ -112,8 +119,9 @@ void OverhaulPlayground::advance(double seconds, double move, bool jump, bool cr
 	if (count) {
 		const auto start = std::chrono::steady_clock::now();
 		for (int i = 0; i < count; ++i) {
-			const overhaul::Input input{ move, jump || pending_jump, crouch, relax, plant, {cursor.x,cursor.y} };
+			const overhaul::Input input{ move, jump || pending_jump, crouch, relax, plant, {cursor.x,cursor.y}, pending_cursor };
 			body.step(dt, gravity(), terrain, input);
+			pending_cursor = false;
 			pending_jump = false;
 			++ticks;
 			if (capture.is_valid()) capture_tick(dt, input);

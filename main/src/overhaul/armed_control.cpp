@@ -17,6 +17,162 @@ enum PointID { Hip,
 	WeaponHand };
 constexpr double tau = 6.283185307179586;
 constexpr double coyote_duration = .12;
+// Keep the fall pose briefly after release, and through a typical unsupported jump.
+constexpr double relax_release_grace = .18;
+constexpr double relax_release_air_grace = .65;
+double clockwork_ground_gain(double fraction) {
+	constexpr double drag = 5.0 / 6;
+	return fraction == 1 ? 1 : (1 - std::pow(drag, fraction)) / (1 - drag);
+}
+double clockwork_retain(double per_tick, double fraction) {
+	return fraction == 1 ? per_tick : std::pow(per_tick, fraction);
+}
+double clockwork_brake(double speed, double amount) {
+	return std::copysign(std::max(0.0, std::abs(speed) - amount), speed);
+}
+double clockwork_ground_brake(double speed, double fraction) {
+	return clockwork_brake(speed * clockwork_retain(5.0 / 6, fraction),
+			1.5 * clockwork_ground_gain(fraction));
+}
+bool clockwork_plains_terrain(const std::vector<Surface> &terrain) {
+	if (terrain.size() != 3) return false;
+	int floors = 0, walls = 0;
+	for (const auto &surface : terrain) {
+		if (std::abs(surface.a.y - surface.b.y) < 1e-6) {
+			++floors;
+		} else if (std::abs(surface.a.x - surface.b.x) < 1e-6) {
+			++walls;
+		} else {
+			return false;
+		}
+	}
+	return floors == 1 && walls == 2;
+}
+void advance_clockwork_root(ArmedControl &a, double dt, const std::vector<Surface> &terrain,
+		const Input &in, Vec hip, Vec velocity) {
+	if (in.relax) {
+		a.clockwork_root_active = false;
+		return;
+	}
+	if (!a.clockwork_root_active) {
+		a.clockwork_root_position = hip + Vec{ 0, 35 };
+		a.clockwork_root_velocity = velocity * (1.0 / 30);
+		a.clockwork_root_active = true;
+		a.clockwork_takeoff_remaining = 0;
+	}
+
+	const double tick_scale = dt * 30;
+	const double move = std::clamp(in.move, -1.0, 1.0) *
+			(a.clockwork_stability < .5 ? .4 : 1.0);
+	const bool was_grounded = a.clockwork_supported;
+	const double old_sit = a.clockwork_sit;
+	const Vec previous_root_position = a.clockwork_root_position;
+	double travel_x = a.clockwork_root_velocity.x * tick_scale;
+	double travel_y = a.clockwork_root_velocity.y * tick_scale;
+	if (tick_scale < 1 && was_grounded && in.move == 0 && !in.jump) {
+		const double drag = clockwork_retain(5.0 / 6, tick_scale);
+		const double correction = (clockwork_ground_gain(tick_scale) - tick_scale) / (1 - drag);
+		travel_x += (a.clockwork_root_velocity.x -
+				clockwork_ground_brake(a.clockwork_root_velocity.x, tick_scale)) * correction;
+	}
+	if (a.clockwork_takeoff_remaining > 0 && a.clockwork_root_velocity.y < 0) {
+		travel_y -= std::max(0.0, a.clockwork_takeoff_speed - 2) * tick_scale;
+		if (a.clockwork_takeoff_remaining <= tick_scale && in.jump) {
+			travel_y -= 1;
+		}
+	}
+	a.clockwork_root_position += { travel_x, travel_y };
+	a.clockwork_root_velocity.y += .5 * tick_scale;
+	a.clockwork_supported = false;
+	a.clockwork_ceiling = false;
+	double floor_y = 0;
+	bool has_floor = false;
+	for (const auto &surface : terrain) {
+		if (std::abs(surface.a.y - surface.b.y) > 1e-6) continue;
+		if (a.clockwork_root_position.x < std::min(surface.a.x, surface.b.x) - 40 ||
+				a.clockwork_root_position.x > std::max(surface.a.x, surface.b.x) + 40) continue;
+		if (!has_floor || surface.a.y < floor_y) {
+			floor_y = surface.a.y;
+			has_floor = true;
+		}
+	}
+	if (has_floor && !was_grounded && travel_y > 0) {
+		const double top = floor_y + old_sit * 14;
+		if (previous_root_position.y < top && a.clockwork_root_position.y >= top) {
+			const double fraction = std::clamp((top - previous_root_position.y) / travel_y, 0.0, 1.0);
+			a.clockwork_root_position = previous_root_position +
+					Vec{ travel_x, travel_y } * fraction;
+		}
+	}
+	if (has_floor && a.clockwork_root_velocity.y >= 0) {
+		const double top = floor_y + old_sit * 14;
+		if (a.clockwork_root_position.y >= top && a.clockwork_root_position.y <= top + 42) {
+			a.clockwork_supported = true;
+			a.clockwork_root_position.y = top + 1;
+			a.clockwork_root_velocity.y = 0;
+			a.clockwork_root_velocity.x =
+					clockwork_ground_brake(a.clockwork_root_velocity.x, tick_scale);
+		}
+	}
+	if (a.clockwork_takeoff_remaining > 0) {
+		a.clockwork_takeoff_remaining -= tick_scale;
+		if (a.clockwork_supported || a.clockwork_ceiling || a.clockwork_root_velocity.y >= 0) {
+			a.clockwork_takeoff_remaining = 0;
+		} else if (a.clockwork_takeoff_remaining <= 0) {
+			a.clockwork_root_velocity.y += (in.jump ? 0 : a.clockwork_takeoff_speed) - .5;
+			a.clockwork_root_velocity.x = clockwork_ground_brake(a.clockwork_root_velocity.x, 1);
+			if (in.jump && move * a.clockwork_root_velocity.x > 0 &&
+					std::abs(a.clockwork_root_velocity.x) > .3) {
+				a.clockwork_root_velocity.x += move;
+			}
+			a.clockwork_root_velocity.x += move * (2 - old_sit * .75) * 1.5;
+		}
+	}
+	a.clockwork_sit = in.crouch
+			? std::min(1.0, old_sit + .5 / 14 * 5 * tick_scale)
+			: std::max(0.0, old_sit - .3 * tick_scale);
+	if (a.clockwork_supported && in.crouch && old_sit < 1) {
+		a.clockwork_root_position.y += .5 * 5 * tick_scale;
+	}
+
+	const double drive_gain = a.clockwork_supported && in.jump ? 1 : clockwork_ground_gain(tick_scale);
+	if (a.clockwork_supported) {
+		if (in.jump) {
+			a.clockwork_root_velocity.y = -8 * a.clockwork_stability;
+			if (tick_scale < 1) {
+				a.clockwork_takeoff_speed = -a.clockwork_root_velocity.y;
+				a.clockwork_takeoff_remaining = 1;
+				a.clockwork_root_velocity.y -= .5 * (1 - tick_scale) * .5;
+				a.clockwork_root_velocity.x =
+						clockwork_ground_brake(a.clockwork_root_velocity.x, 1 - tick_scale);
+			}
+			a.clockwork_root_position.y -= 1;
+			if (move * a.clockwork_root_velocity.x > 0 && std::abs(a.clockwork_root_velocity.x) > .3) {
+				a.clockwork_root_velocity.x += move;
+			}
+		}
+		a.clockwork_root_velocity.x += move * (2 - a.clockwork_sit * .75) * 1.5 * drive_gain;
+	} else if (a.clockwork_takeoff_remaining <= 0 &&
+			a.clockwork_root_velocity.x * move < 3) {
+		a.clockwork_root_velocity.x += move * .4 * tick_scale;
+	}
+
+	if (a.clockwork_root_velocity.dot(a.clockwork_root_velocity) > 20 * 20) {
+		const double keep = clockwork_retain(.9, tick_scale);
+		a.clockwork_stability = a.clockwork_stability * keep - .5 * (1 - keep);
+	}
+	for (const auto &surface : terrain) {
+		if (std::abs(surface.a.x - surface.b.x) > 1e-6) continue;
+		if (a.clockwork_root_position.y < std::min(surface.a.y, surface.b.y) - 82 ||
+				a.clockwork_root_position.y > std::max(surface.a.y, surface.b.y) + 82) continue;
+		const double wall_x = surface.a.x;
+		const double inside = previous_root_position.x < wall_x ? wall_x - 11 : wall_x + 11;
+		if (std::abs(a.clockwork_root_position.x - wall_x) < 11) {
+			a.clockwork_root_position.x = inside;
+			a.clockwork_root_velocity.x = 0;
+		}
+	}
+}
 double signed_angle(Vec a, Vec b) {
 	return std::atan2(a.cross(b), a.dot(b));
 }
@@ -33,9 +189,62 @@ bool touching(const PointContacts &hits, Vec normal, int surface = -1) {
 	}
 	return false;
 }
+bool retain_relax_pose(const ArmedControl &a, bool relaxing, bool supported) {
+	if (!a.has_relax_pose) return false;
+	if (relaxing) return true;
+	if (!a.recovering) return false;
+	if (a.relax_release_elapsed < relax_release_grace) return true;
+	return !supported && a.wall < 0 && a.relax_release_elapsed < relax_release_air_grace;
+}
 Vec limited(Vec v, double length) {
 	const double n = v.length();
 	return n > length ? v * (length / n) : v;
+}
+
+// Use the interval between actual pointer observations. A held world point
+// can change the gun's aim as the body falls without commanding a body turn.
+void observe_pointer(ArmedControl &a, const Input &in, Vec chest, double dt) {
+	a.cursor_elapsed += dt;
+	if (!in.relax) a.gesture_seen = false;
+	if (!in.cursor_updated) return;
+	const Vec sight = in.cursor - chest;
+	double rate = 0;
+	if (a.has_pointer_sample && sight.length() > 6 && a.sampled_sight.length() > 6) {
+		const double relative = signed_angle(a.sampled_sight, sight);
+		const Vec old_pointer = a.sampled_cursor - chest;
+		const double pointer = old_pointer.length() > 6 ? signed_angle(old_pointer, sight) : 0;
+		// Both angular displacements must agree. Translating the chest alone
+		// or tracking it at a constant bearing contributes no gesture.
+		if (relative * pointer > 0) {
+			rate = std::copysign(std::min(std::abs(relative), std::abs(pointer)), relative) / a.cursor_elapsed;
+		}
+	}
+	const double blend = 1 - std::exp(-a.cursor_elapsed / .035);
+	a.sampled_rate += (std::clamp(rate, -24.0, 24.0) - a.sampled_rate) * blend;
+	if (in.relax && std::abs(a.sampled_rate) > .5) a.gesture_seen = true;
+	a.sampled_sight = sight;
+	a.sampled_cursor = in.cursor;
+	a.has_pointer_sample = true;
+	a.cursor_elapsed = 0;
+}
+
+double sampled_spin_step(const ArmedControl &a, double spin, double move, double bias, double dt) {
+	const auto &t = a.tuning;
+	const bool gesture = t.mouse_sweep_assist && a.gesture_seen;
+	const double mouse = gesture ? (a.cursor_elapsed < .06 ? t.mouse_sweep_gain * a.sampled_rate : 0.0) : t.turn_speed * bias;
+	const double mouse_target = std::clamp(mouse, -t.turn_speed, t.turn_speed);
+	const double roll_scale = move * a.facing > 0 ? t.forward_air_roll_scale : 1;
+	const double roll = move * t.air_roll_speed * roll_scale;
+	auto toward = [dt](double speed, double target, double acceleration) {
+		if ((target - speed) * target <= 0) return 0.0; // already coasting faster
+		return std::clamp(target - speed, -acceleration * dt, acceleration * dt);
+	};
+	const double mouse_step = std::abs(mouse_target) > .15 ? toward(spin, mouse_target, t.turn_acceleration) : 0;
+	// A deliberate sweep owns its sign. The key can reinforce it within the
+	// key's own acceleration budget; a held key alone still gives a roll.
+	if (roll == 0 || (gesture && std::abs(mouse_target) > .15 && roll * mouse_target < 0)) return mouse_step;
+	const double key_step = toward(spin + mouse_step, mouse_target + roll, t.air_roll_acceleration * roll_scale);
+	return mouse_step + (key_step * roll > 0 ? key_step : 0);
 }
 // Solve just the selected chain. The passive joint limits and terrain still run after prediction.
 void reach(HumanoidPose &p, int base, int mid, int tip, Vec end, double u, double l, double bend) {
@@ -183,6 +392,8 @@ std::optional<Body::CrestFloor> Body::crest_floor(double dt, Vec up, const std::
 
 void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &in) {
 	auto &a = *armed;
+	a.clockwork_plains_mode = clockwork_plains_terrain(terrain);
+	advance_clockwork_root(a, dt, terrain, in, points[Hip].p, facts.velocity);
 	const bool released_relax = !in.relax && a.phase == ArmedPhase::Relax;
 	const bool entering_relax = in.relax && a.phase != ArmedPhase::Relax;
 	const Vec up = gravity.unit() * -1;
@@ -192,6 +403,7 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 	const Vec spine = (chest - hip).unit();
 	const double upright = spine.dot(up);
 	const Vec sight = in.cursor - chest;
+	if (a.tuning.sampled_steering) observe_pointer(a, in, chest, dt);
 	double aim_sweep_rate = 0;
 	const bool cursor_moved = a.has_cursor_sample && (in.cursor - a.previous_cursor).length() > .5;
 	const Vec previous_aim = a.aim;
@@ -210,6 +422,11 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 	}
 
 	const bool loaded = facts.load_normal.dot(facts.load_normal) > .5;
+	if (in.relax || entering_relax || released_relax) {
+		a.relax_release_elapsed = 0;
+	} else if (a.has_relax_pose) {
+		a.relax_release_elapsed += dt;
+	}
 	a.since_load = loaded ? 0 : a.since_load + dt;
 	for (int j = 0; j < 2; ++j) {
 		const int boot = definition.feet[j];
@@ -242,10 +459,12 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 		a.recovering = true;
 		standing = false;
 	}
-	if (!in.relax && a.recovering && a.boot_ready) {
+	if (!in.relax && a.recovering && a.boot_ready &&
+			(!a.has_relax_pose || a.relax_release_elapsed >= relax_release_grace)) {
 		a.recovering = false;
 		a.land_time = .075;
 		standing = true;
+		a.has_relax_pose = false;
 	}
 	if (in.relax) {
 		a.post_relax_wall_window = false;
@@ -265,13 +484,16 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 		a.has_relax_pose = true;
 		a.has_target = false;
 	} else if (released_relax) {
-		a.has_relax_pose = false;
 		a.has_target = false;
 	}
 	update_wall(dt, up, standing, in.relax, terrain);
 	const double move = std::clamp(in.move, -1.0, 1.0);
+	const double tick_scale = dt * 30;
+	const double clockwork_move = move * (2 - a.clockwork_sit * .75) * 1.5 *
+			clockwork_ground_gain(tick_scale) * 30 * (a.tuning.run_acceleration / 1600);
 	a.move_authority = 0;
 	a.spin_authority = 0;
+	bool jump_launched = false;
 	if (in.relax) {
 		a.phase = ArmedPhase::Relax;
 		a.buffer = 0;
@@ -288,6 +510,8 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 			a.push_time = .14;
 			++a.launches;
 			a.recovering = false;
+			a.has_relax_pose = false;
+			a.relax_release_elapsed = 0;
 			a.post_relax_wall_window = false;
 			a.phase = ArmedPhase::Push;
 		} else {
@@ -298,7 +522,12 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 			((foot_support && (a.phase != ArmedPhase::Air || facts.velocity.dot(up) <= 0)) ||
 					a.since_foot_support < coyote_duration)) {
 		const double along = facts.velocity.dot(right);
-		impulse(up * std::max(0.0, a.tuning.jump_speed - facts.velocity.dot(up)) + right * (move * std::max(0.0, 210 - along * move)));
+		impulse(up * std::max(0.0, a.tuning.jump_speed - facts.velocity.dot(up)));
+		if (along * move > 0 && std::abs(along) > 9) {
+			impulse(right * (move * 30));
+		}
+		impulse(right * clockwork_move);
+		jump_launched = true;
 		a.since_foot_support = coyote_duration;
 		a.buffer = 0;
 		a.land_time = 0;
@@ -309,8 +538,7 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 		a.move_authority = 1;
 		const Vec normal = crest ? crest->normal : facts.support_normal;
 		const Vec tangent = (facts.supported || crest) ? normal.perp() : right;
-		const double along = facts.velocity.dot(tangent), wish = a.tuning.run_speed * move;
-		const double traction = crest ? crest->traction : facts.traction;
+		const double along = facts.velocity.dot(tangent);
 		if (crest) {
 			// Remove the lift inherited from the slope, carrying tangent speed across the seam.
 			// Close a small sole gap through the normal collision step.
@@ -321,21 +549,34 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 			const double absorb = std::clamp(-normal_speed * (1 - std::exp(-55 * dt)), -8000 * dt, 8000 * dt);
 			impulse(facts.support_normal * absorb);
 		}
-		if (move == 0 || along * move < wish * move) {
-			impulse(tangent * std::clamp(wish - along, -a.tuning.run_acceleration * traction * dt, a.tuning.run_acceleration * traction * dt));
-		}
+		impulse(tangent * clockwork_move);
 	} else {
 		a.phase = a.recovering ? ArmedPhase::Prepare : (a.push_time > 0 ? ArmedPhase::Push : ArmedPhase::Air);
 	}
 	if (standing) {
 		a.self_boost_charge = std::min(1.0, a.self_boost_charge + 12 * dt);
 	}
-	if (a.wall < 0 && !standing && a.since_load > .035 && facts.contacts == 0 && move != 0) {
-		a.move_authority = a.tuning.air_acceleration / a.tuning.run_acceleration * (in.relax || a.recovering ? .45 : 1);
-		const double budget = a.tuning.run_acceleration * dt * a.move_authority;
-		if (facts.velocity.dot(right) * move < a.tuning.run_speed) {
-			impulse(right * (move * budget));
+	if (a.wall < 0 && !standing && move != 0) {
+		if (!jump_launched) {
+			const double authority_scale = in.relax || a.recovering ? .45 : 1;
+			a.move_authority = a.tuning.run_acceleration > 0
+					? a.tuning.air_acceleration / a.tuning.run_acceleration * authority_scale
+					: 0;
+			if (facts.velocity.dot(right) * move < 90) {
+				impulse(right * (move * .4 * tick_scale * 30 * (a.tuning.air_acceleration / 145) * authority_scale));
+			}
 		}
+		if (in.relax && a.tuning.relax_air_acceleration > 0) {
+			if (a.since_load > .035 && facts.contacts == 0) {
+				impulse(right * (move * a.tuning.relax_air_acceleration * dt));
+			}
+		}
+	}
+	if (in.relax && a.wall < 0 && !standing && a.since_load > .035 && facts.contacts == 0 &&
+			a.tuning.relax_horizontal_drag > 0) {
+		const double along = facts.velocity.dot(right);
+		impulse(right * std::clamp(-along, -a.tuning.relax_horizontal_drag * dt,
+				a.tuning.relax_horizontal_drag * dt));
 	}
 	if (in.relax && a.tuning.mouse_sweep_assist && a.since_load > .055 && facts.contacts == 0 &&
 			std::abs(aim_sweep_rate) > .5) {
@@ -353,15 +594,26 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 		const double directional_roll_scale = move * a.facing > 0 ? a.tuning.forward_air_roll_scale : 1;
 		const double roll_wanted = wanted + move * a.tuning.air_roll_speed * directional_roll_scale;
 		// Neutral aim coasts; an impact can already have supplied more spin than the player requests.
-		if (std::abs(steer) > .08 || a.mouse_sweep_active || move != 0) {
+		if (a.tuning.sampled_steering || std::abs(steer) > .08 || a.mouse_sweep_active || move != 0) {
 			const double roll_acceleration = std::abs(move) > 0
 					? a.tuning.air_roll_acceleration * directional_roll_scale
 					: a.tuning.turn_acceleration;
-			const double spin_step = std::clamp(roll_wanted - facts.spin, -roll_acceleration * dt, roll_acceleration * dt);
+			const double spin_step = a.tuning.sampled_steering ? sampled_spin_step(a, facts.spin, move, steer, dt)
+					: std::clamp(roll_wanted - facts.spin, -roll_acceleration * dt, roll_acceleration * dt);
 			for (auto &p : points) {
 				if (p.inverse_mass > 0) {
 					p.v += (p.p - facts.center).perp() * spin_step;
 				}
+			}
+		}
+	}
+	if (!in.relax && a.recovering && !retain_relax_pose(a, in.relax, facts.supported) &&
+			a.tuning.turn_acceleration > 0) {
+		const double spin_step = std::clamp(-facts.spin,
+				-a.tuning.turn_acceleration * dt, a.tuning.turn_acceleration * dt);
+		for (auto &p : points) {
+			if (p.inverse_mass > 0) {
+				p.v += (p.p - facts.center).perp() * spin_step;
 			}
 		}
 	}
@@ -373,15 +625,16 @@ void Body::drive_armed(double dt, Vec gravity, const std::vector<Surface> &terra
 
 void Body::track_armed_pose(double dt, Vec up, const Input &in, const std::vector<Surface> &terrain) {
 	auto &a = *armed;
+	const bool relaxed_pose_active = retain_relax_pose(a, in.relax, facts.supported);
 	const int slot = a.phase == ArmedPhase::Ground ? IdlePose : a.wall >= 0 ? BracePose
 			: a.phase == ArmedPhase::Push									? PushPose
 			: a.phase == ArmedPhase::Land									? LandPose
 			: in.relax													? JumpPose
 			: a.recovering													? PreparePose
 																			: JumpPose;
-	auto local = in.relax && a.has_relax_pose ? a.relax_pose : a.poses[slot];
+	auto local = relaxed_pose_active ? a.relax_pose : a.poses[slot];
 	const Vec hip = points[Hip].p, chest = points[Chest].p, spine = (chest - hip).unit();
-	const bool body_relative = in.relax || (a.recovering && a.since_load > .025) || up.dot(up) < .5;
+	const bool body_relative = relaxed_pose_active || up.dot(up) < .5;
 	Vec local_up = body_relative ? spine : up;
 	if (!body_relative && a.recovering) {
 		const double lift = std::clamp(signed_angle(spine, up), -.44, .44);
@@ -452,7 +705,7 @@ void Body::track_armed_pose(double dt, Vec up, const Input &in, const std::vecto
 		const Vec error = a.target[i] - points[i].p;
 		const bool aiming = i == WeaponElbow || i == WeaponHand;
 		double weight = aiming ? std::max(.57, authority) : authority;
-		if (in.relax && a.tuning.relaxed_region_profile) {
+		if (relaxed_pose_active && a.tuning.relaxed_region_profile) {
 			const int point = static_cast<int>(i);
 			if (point == Hip || point == Chest) weight = a.tuning.relax_pelvis_chest_weight;
 			else if (point == Neck || point == Head) weight = a.tuning.relax_neck_head_weight;

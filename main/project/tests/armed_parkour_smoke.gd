@@ -125,6 +125,24 @@ func run() -> void:
 	room=lab.get_node("Room")
 	lab.set_process(false)
 	room.set_process(false)
+	var profile: Dictionary=room.get_tuning_profile()
+	check(profile.has("air_roll_speed") and profile.has("mouse_sweep_gain") and profile.has("turn_acceleration") and
+			profile.has("relax_air_acceleration") and profile.has("atom_self_collision"),
+			"Floodworks exposes the calibrated movement profile")
+	check(is_equal_approx(lab.armed_frame().mouse_sweep_gain,float(profile["mouse_sweep_gain"])),
+			"Floodworks applies its calibrated profile to Armed control")
+	check(is_equal_approx(lab.armed_frame().relax_air_acceleration,float(profile["relax_air_acceleration"])),
+			"Floodworks applies its X air-acceleration profile")
+	check(lab.armed_frame().atom_self_collision==true,"Floodworks prevents non-linked atom overlap")
+	lab.set_armed_tuning("mouse_sweep_gain",.2)
+	lab.set_armed_tuning("relax_air_acceleration",0)
+	lab.set_armed_tuning("atom_self_collision",0)
+	room.reset_tuning()
+	check(is_equal_approx(lab.armed_frame().mouse_sweep_gain,float(profile["mouse_sweep_gain"])),
+			"Floodworks tuning reset restores its calibrated profile")
+	check(is_equal_approx(lab.armed_frame().relax_air_acceleration,float(profile["relax_air_acceleration"])),
+			"Floodworks tuning reset restores its X air-acceleration profile")
+	check(lab.armed_frame().atom_self_collision==true,"Floodworks tuning reset restores atom self-collision")
 	room.reload_poses("res://armed/poses.json")
 	check(lab.armed_frame().surfaces.size()==room.course.braceable.size(),"rendered edges installed in the XPBD world")
 	check(traverse(1,[675,997,1560,2650,2780,4590,4795],5050) and room.finished,"continuous run to the finish")

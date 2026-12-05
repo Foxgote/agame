@@ -159,7 +159,7 @@ void forward_air_roll_checks(int hz) {
 		armed->tuning.mouse_sweep_assist = false;
 		armed->tuning.forward_air_roll_scale = forward_scale;
 		for (int i = 0; i < hz / 3; ++i) {
-			body.step(dt, { 0, 720 }, {}, { move, false, false, true });
+			body.step(dt, { 0, 450 }, {}, { move, false, false, true });
 		}
 		return body.state().spin;
 	};
@@ -177,7 +177,7 @@ void forward_air_roll_checks(int hz) {
 
 void relax_release_wall_jump(int hz) {
 	const double dt = 1.0 / hz;
-	const Vec gravity{ 0, 720 };
+	const Vec gravity{ 0, 450 };
 	const std::vector<Surface> wall{ { { 250, 170 }, { 250, 900 }, {}, false, true } };
 	Rig wall_rig = humanoid();
 	for (auto &point : wall_rig.points) point.rest.x = -point.rest.x;
@@ -222,7 +222,7 @@ void relax_release_wall_jump(int hz) {
 
 void armed_shot_boost_checks(int hz) {
 	const double dt = 1.0 / hz;
-	const Vec gravity{ 0, 720 }, up{ 0, -1 };
+	const Vec gravity{ 0, 450 }, up{ 0, -1 };
 	const std::vector<Surface> floor{ { { -1000, 650 }, { 1000, 650 } } };
 	Body body(humanoid());
 	body.enable_armed();
@@ -261,14 +261,14 @@ void armed_shot_boost_checks(int hz) {
 
 void armed_x_momentum_checks(int hz) {
 	const double dt = 1.0 / hz;
-	const Vec gravity{ 0, 720 };
+	const Vec gravity{ 0, 450 };
 	const std::vector<Surface> floor{ { { -1000, 650 }, { 1000, 650 } } };
 	Body airborne(humanoid());
 	airborne.enable_armed();
 	airborne.reset({ 100, 610 });
 	for (int i = 0; i < 3 * hz; ++i) airborne.step(dt, gravity, floor, {});
-	airborne.step(dt, gravity, floor, { 0, true });
-	airborne.step(dt, gravity, floor, {});
+	airborne.step(dt, gravity, floor, { 1, true });
+	airborne.step(dt, gravity, floor, { 1 });
 	if (airborne.state().supported || airborne.state().velocity.y >= 0) {
 		check(false, "jump is airborne before X momentum test");
 		return;
@@ -287,6 +287,109 @@ void armed_x_momentum_checks(int hz) {
 			x_fall.state().orientation - no_x.state().orientation, 6.283185307179586);
 	check(std::abs(angle_delta) < .1,
 			"X entry does not add an artificial body rotation");
+	for (int i = 0; i < hz / 2; ++i) {
+		x_fall.step(dt, gravity, floor, { 0, false, false, true });
+		no_x.step(dt, gravity, floor, {});
+	}
+	check(x_fall.state().velocity.x < no_x.state().velocity.x - 20,
+			"holding X gradually bleeds horizontal momentum like the Clockwork fall state");
+}
+
+void armed_x_air_acceleration_checks(int hz) {
+	const double dt = 1.0 / hz;
+	const Vec gravity{ 0, 450 };
+	const std::vector<Surface> floor{ { { -1000, 650 }, { 1000, 650 } } };
+	Body airborne(humanoid());
+	airborne.enable_armed();
+	airborne.reset({ 100, 610 });
+	for (int i = 0; i < 3 * hz; ++i) airborne.step(dt, gravity, floor, {});
+	airborne.step(dt, gravity, floor, { 0, true });
+	airborne.step(dt, gravity, floor, {});
+	if (airborne.state().supported || airborne.state().velocity.y >= 0) {
+		check(false, "jump is airborne before X air-acceleration test");
+		return;
+	}
+
+	Body boosted_x = airborne, neutral_x = airborne;
+	Body boosted_no_x = airborne, neutral_no_x = airborne;
+	boosted_x.armed_control()->tuning.relax_air_acceleration = 300;
+	boosted_no_x.armed_control()->tuning.relax_air_acceleration = 300;
+	for (int i = 0; i < hz * 7 / 10; ++i) {
+		boosted_x.step(dt, gravity, floor, { 1, false, false, true });
+		neutral_x.step(dt, gravity, floor, { 1, false, false, true });
+		boosted_no_x.step(dt, gravity, floor, { 1 });
+		neutral_no_x.step(dt, gravity, floor, { 1 });
+	}
+	check(boosted_x.state().center.x - neutral_x.state().center.x > 40,
+			"X and directional input add horizontal air acceleration");
+	check(std::abs(boosted_no_x.state().center.x - neutral_no_x.state().center.x) < .01,
+			"X air acceleration remains inactive when X is released");
+}
+
+void armed_relax_recovery_checks(int hz) {
+	const double dt = 1.0 / hz;
+	const Vec gravity{ 0, 450 };
+	const std::vector<Surface> floor{ { { -1000, 650 }, { 1000, 650 } } };
+	Body body(humanoid());
+	body.enable_armed();
+	body.reset({ 100, 610 });
+	for (int i = 0; i < 3 * hz; ++i) body.step(dt, gravity, floor, {});
+	body.step(dt, gravity, floor, { 0, true });
+	body.step(dt, gravity, floor, {});
+	if (body.state().supported || body.state().velocity.y >= 0) {
+		check(false, "jump is airborne before X recovery test");
+		return;
+	}
+
+	for (int i = 0; i < hz / 4; ++i) {
+		const Vec cursor = body.state().center + Vec{ 0, 200 };
+		body.step(dt, gravity, floor, { 0, false, false, true, false, cursor });
+	}
+	const double spin_before_release = std::abs(body.state().spin);
+	check(spin_before_release > 2, "X input can establish a tumbling state");
+	const auto relax_targets = body.pose_targets();
+	body.step(dt, gravity, floor, {});
+	double release_pose_error = 0;
+	for (int i = 0; i < 8; ++i) {
+		release_pose_error += std::abs(std::remainder(body.pose_targets()[i] - relax_targets[i], 6.283185307179586));
+	}
+	release_pose_error /= 8;
+	check(!body.state().supported && body.armed_state()->has_relax_pose && release_pose_error < .1,
+			"releasing X in the air retains the relaxed body pose instead of snapping to Prepare");
+	for (int i = 1; i < 2 * hz; ++i) body.step(dt, gravity, floor, {});
+	check(std::abs(body.state().spin) < 1,
+			"releasing X without steering brakes spin during recovery");
+	check(!body.armed_state()->recovering && !body.armed_state()->has_relax_pose,
+			"recovery pose can right the body after X is released");
+}
+
+void self_collision_checks() {
+	Rig overlapping;
+	overlapping.points.resize(12);
+	overlapping.points[0] = { { 0, 0 }, 0, 5 };
+	overlapping.points[1] = { { 20, 0 }, 1, 5 };
+	for (int i = 2; i < int(overlapping.points.size()); ++i) {
+		overlapping.points[i] = { { 100 + 30.0 * i, 100 }, 0, 1 };
+	}
+	overlapping.hip = 0;
+	overlapping.chest = 1;
+	overlapping.feet = { 5, 7 };
+	Body separated(overlapping);
+	separated.enable_armed();
+	separated.armed_control()->tuning.atom_self_collision = true;
+	separated.impulse({ -2000, 0 });
+	separated.step(1.0 / 120, {}, {}, { 0, false, false, true });
+	check((separated.particles()[1].p - separated.particles()[0].p).length() >= 10 - .01,
+			"non-linked atoms cannot collapse into each other");
+
+	overlapping.links.push_back({ 0, 1, 20, .00000015, 1 });
+	Body linked(overlapping);
+	linked.enable_armed();
+	linked.armed_control()->tuning.atom_self_collision = true;
+	linked.impulse({ -2000, 0 });
+	linked.step(1.0 / 120, {}, {}, { 0, false, false, true });
+	check((linked.particles()[1].p - linked.particles()[0].p).length() > 19,
+			"self-collision does not fight a linked bone");
 }
 
 void hand_plant_checks(int hz) {
@@ -408,6 +511,9 @@ int main() {
 		relax_release_wall_jump(hz);
 		armed_shot_boost_checks(hz);
 		armed_x_momentum_checks(hz);
+		armed_x_air_acceleration_checks(hz);
+		armed_relax_recovery_checks(hz);
+		self_collision_checks();
 		hand_plant_checks(hz);
 	}
 	rotation_and_materials();

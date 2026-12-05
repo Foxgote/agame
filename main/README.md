@@ -4,9 +4,16 @@ The new [Articulation lab](../docs/ARTICULATION_LAB.md) is a separate playable 1
 
 ## Armed movement test scenes
 
+Open [Parkour Plains](project/parkour_plains.tscn) and press **F6** for a flat baseline using Clockwork-matched run tuning. Its [smoke test](project/tests/parkour_plains_smoke.gd) checks run-up, stopping and reversal. Floodworks retains its faster course-specific run profile.
+
+Open [Paired Plains](project/paired_plains.tscn) and press **F6** to compare Clockwork and Parkour side by side with shared 120 Hz inputs. The always-on live stream at `project/.godot/paired-live-stream.csv` is overwritten twice per second and retains only the newest 1,200 ticks (10 seconds). **P** saves the same bounded rolling window as a paired CSV under `user://captures`; **F3** opens Parkour tuning and **R** resets both. **X** maps to Clockwork fall and Parkour Relax.
+
+While Paired Plains is running, live tuning commands can be written to the local ignored file `project/.godot/paired-live-tuning.json` as `{"sequence":1,"values":{"relax_horizontal_drag":150}}`. Increase `sequence` for each command; the scene applies recognized F3 values on its next poll and writes the applied settings and tick to `project/.godot/paired-live-status.json`. This bridge is local-file only and opens no network listener.
+
 Open [Floodworks](project/armed_parkour.tscn) and press **F6** for the 5,140 px parkour course. Run either way through the spillway gaps, take the upper gantries or the lower passage, back-jump into the amber wall in Brace bay, then take the high launch or the return steps in Drop well. At Brace bay, aim right, press **A + Space**, release Space, then tap it again when **Braced** appears. Use **X + mouse** and fire during the push-off.
 
 The six illuminated pads are retry points. Land on one to activate it, press **R** to retry, or use **[ / ]** to jump between drills. Missing a spillway gap returns you to the active pad. **F3** tuning survives a retry. **P** starts and saves a `captures/parkour-*.csv` recording with the active pad coordinates and reset ticks. **H** shows the physical rig and **F2** opens the pose editor.
+In Floodworks, holding **A/D** with **X** while airborne adds directional acceleration; release X for the normal air-steering limit.
 
 Open [Armed wall jump](project/armed_wall_jump.tscn) and press F6 to test the wall-brace sequence. For unobstructed airborne movement and ragdoll tests, open [Armed freefall](project/armed_freefall.tscn) and press F6. The freefall scene has no terrain surfaces, spawns above the camera center, and follows the character vertically. Both scenes use the same controls and F3 live-tuning sliders. In freefall, use **A/D** to steer and roll, **X + mouse** to tumble, **G** to cycle gravity, **R** to reset, and **P** to capture.
 
@@ -83,10 +90,13 @@ To replay the snagged-hand and descending-platform regression cases against the 
 
 For a fresh checkout without an editor cache, open the project in Godot first or run `Godot_v4.6-stable_win64_console.exe --headless --path main/project --editor --quit-after 120` to discover the extension.
 
+`res://clockwork_plains.tscn` is the open, flat 120 Hz Clockwork test scene; `res://clock_sandbox.tscn` keeps the Switchyard geometry.
+
 ```powershell
 Godot_v4.6-stable_win64_console.exe --headless --path main/project --fixed-fps 60 --script res://tests/switchyard_smoke.gd
 Godot_v4.6-stable_win64_console.exe --headless --path main/project --script res://tests/orbital_sandbox_smoke.gd
 Godot_v4.6-stable_win64_console.exe --headless --path main/project --fixed-fps 60 --script res://tests/clock_sandbox_smoke.gd
+Godot_v4.6-stable_win64_console.exe --headless --path main/project --fixed-fps 60 --script res://tests/clockwork_plains_smoke.gd
 Godot_v4.6-stable_win64_console.exe --headless --path main/project --script res://tests/runtime_smoke.gd
 Godot_v4.6-stable_win64_console.exe --headless --path main/project --fixed-fps 60 --scene res://tests/physics_chamber_shooting_smoke.tscn --quit-after 180
 ```
