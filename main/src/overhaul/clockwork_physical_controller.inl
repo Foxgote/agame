@@ -77,7 +77,13 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	const bool active=!in.relax&&!a.recovering;
 	const bool brace=!in.relax&&a.recovering&&(loaded||foot_support);
 	bool standing=active&&near_support&&a.clockwork_jump_lock<=0&&facts.velocity.dot(up)<90&&has_gravity;
-	a.boot_ready=standing&&foot_support;
+	// Stability can recover before the actual torso is upright. Keep stance
+	// actuators engaged (they perform the physical get-up), but don't expose
+	// a ready-to-jump state or a completed Ground transition until it is.
+	const bool was_getting_up=a.phase==ArmedPhase::Relax||a.phase==ArmedPhase::Prepare;
+	const bool settling=!in.relax&&(a.recovering||was_getting_up)&&nearby_ground&&
+		(chest-hip).unit().dot(up)<.7;
+	a.boot_ready=standing&&foot_support&&!settling;
 	a.clockwork_sit=(in.crouch||in.relax||a.recovering)?std::min(1.0,a.clockwork_sit+(.5/14)*5*fraction)
 		:std::max(0.0,a.clockwork_sit-.3*fraction);
 	const double strength=std::clamp(a.clockwork_stability,0.0,1.0);
@@ -119,7 +125,7 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 		const double along=velocity.dot(tangent)/30;
 		const double requested=clockwork_ground_brake(along,fraction)+movement*(2-a.clockwork_sit*.75)*1.5*clockwork_ground_gain(fraction)*(t.run_acceleration/1600);
 		command(tangent*((requested-along)*30));
-		if((in.jump||a.buffer>0)&&a.clockwork_jump_lock<=0&&(foot_support||floor_gap<=39)){
+		if(!settling&&(in.jump||a.buffer>0)&&a.clockwork_jump_lock<=0&&(foot_support||floor_gap<=39)){
 			a.buffer=0;
 			if(movement*along>0&&std::abs(along)>.3)command(tangent*(movement*30));
 			const double jump_strength=std::max(.65,strength);
@@ -142,7 +148,7 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 		command(right*(movement*.4*fraction*30*t.air_acceleration/145));
 	}
 	if(standing)a.self_boost_charge=std::min(1.0,a.self_boost_charge+12*dt);
-	a.phase=in.relax?ArmedPhase::Relax:a.recovering?ArmedPhase::Prepare:standing?ArmedPhase::Ground:ArmedPhase::Air;
+	a.phase=in.relax?ArmedPhase::Relax:(a.recovering||settling)?ArmedPhase::Prepare:standing?ArmedPhase::Ground:ArmedPhase::Air;
 	a.move_authority=active?1:0;a.spin_authority=0;
 	// Source-style aim/roll input is a generalized impulse, not an angular
 	// speed servo. Match the desired equal-endpoint linear and angular impulse

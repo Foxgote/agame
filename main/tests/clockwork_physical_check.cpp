@@ -5,6 +5,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <iomanip>
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
 #include <iostream>
 #include <string>
 namespace {
@@ -71,9 +74,82 @@ Score run(int scenario,const overhaul::ArmedTuning &t,bool holdout){
 		<<" hip_apex "<<ref_apex<<' '<<xp_apex<<'\n';
 	return score;
 }
+// Replay the paired Godot capture, not a fixed-cursor surrogate. The reference
+// coordinates are read ONLY for scoring. The independent solver sees input and
+// the same plains terrain; no reference position is fed back to its dynamics.
+int replay_capture(const char *path,int start_tick,const overhaul::ArmedTuning &t){
+	std::ifstream file(path);if(!file){std::cerr<<"Cannot open capture: "<<path<<'\n';return 2;}
+	auto split=[](const std::string &line){std::vector<std::string> out;std::stringstream stream(line);std::string field;while(std::getline(stream,field,',')){if(!field.empty()&&field.back()=='\r')field.pop_back();out.push_back(field);}return out;};
+	std::string line;if(!std::getline(file,line))return 2;
+	const auto header=split(line);
+	auto column=[&](const char *name){auto it=std::find(header.begin(),header.end(),name);if(it==header.end())throw std::runtime_error(std::string("Missing capture column: ")+name);return size_t(it-header.begin());};
+	const auto tick_col=column("pair_tick"),step_col=column("xpbd_steps"),profile_col=column("physical_profile"),reset_col=column("reset");
+	const auto move_col=column("move"),jump_col=column("jump"),crouch_col=column("crouch"),relax_col=column("relax"),plant_col=column("plant"),fire_col=column("fire"),aim_x=column("aim_x"),aim_y=column("aim_y");
+	const auto xp_x=column("xp_x_0"),xp_y=column("xp_y_0"),xc_x=column("xp_x_1"),xc_y=column("xp_y_1"),ref_x=column("ref_x_0"),ref_y=column("ref_y_0"),rc_x=column("ref_x_1"),rc_y=column("ref_y_1");
+	const auto phase_col=column("parkour_phase"),support_col=column("parkour_support"),vx_col=column("parkour_vx"),vy_col=column("parkour_vy");
+	overhaul::Body xp(overhaul::clockwork_physical_rig());xp.enable_armed();xp.armed_control()->tuning=t;
+	int frames=0,last_tick=-1,last_step=-1,release=-1,releases=0,passed=0,failed=0,incomplete=0,premature=0;
+	bool was_relax=false,recovered=false;double release_x=0,alignment=0,hip_sq=0,angle_sq=0,recorded_hip_sq=0,recorded_angle_sq=0;
+	auto finish_release=[&](int end){if(release<0)return;if(!recovered){if(end-release>=240){++failed;std::cout<<"FAIL recovery at tick "<<release<<'\n';}else{++incomplete;std::cout<<"INCOMPLETE recovery window at tick "<<release<<'\n';}}release=-1;};
+	while(std::getline(file,line)){
+		if(line.empty())continue;
+		const auto row=split(line);if(row.size()!=header.size())throw std::runtime_error("Capture row width does not match header");
+		auto n=[&](size_t c){const double v=std::stod(row[c]);if(!std::isfinite(v))throw std::runtime_error("Nonfinite capture value");return v;};
+		const int tick=int(n(tick_col)),steps=int(n(step_col));if(tick<start_tick)continue;
+		if(n(profile_col)!=1)throw std::runtime_error("Not an independent XPBD capture");
+		overhaul::Input in;in.move=n(move_col);in.jump=n(jump_col)!=0;in.crouch=n(crouch_col)!=0;in.relax=n(relax_col)!=0;in.plant=n(plant_col)!=0;in.fire=n(fire_col)!=0;in.cursor={n(aim_x),n(aim_y)};
+		const bool reset=n(reset_col)!=0;
+		if(frames&&tick!=last_tick+1)throw std::runtime_error("Noncontiguous paired ticks");
+		if(frames&&!reset&&steps!=last_step+1)throw std::runtime_error("Expected one 120 Hz XPBD step per paired tick");
+		if(!frames||reset){
+			finish_release(tick);was_relax=false;
+			if(reset){xp.reset({640,612});std::cout<<"RESET "<<tick<<'\n';}
+			else{
+				// Rolling captures often omit the reset. Recreate a settled start
+				// from the captured XPBD hip, never from the reference body.
+				if(in.move!=0||in.jump||in.relax||in.crouch||row[phase_col]!="Ground"||n(support_col)!=1||std::hypot(n(vx_col),n(vy_col))>5)
+					throw std::runtime_error("Select a settled Ground tick or recorded reset as the replay start");
+				xp.reset({n(xp_x),612});
+				for(int k=0;k<240;++k)xp.step(dt,{0,450},terrain,in);
+				std::cout<<"SETTLED START "<<tick<<" (reconstructed; not an exact state checkpoint)\n";
+			}
+			alignment=xp.particles()[0].p.x-n(ref_x);
+		}
+		if(in.relax&&!was_relax)finish_release(tick);
+		if(!in.relax&&was_relax){release=tick;release_x=xp.particles()[0].p.x;recovered=false;++releases;}
+		xp.step(dt,{0,450},terrain,in);
+		check(!xp.exact_state()&&xp.armed_state()->tuning.clockwork_physical,"capture solver bypass");
+		const auto &p=xp.particles();const auto &a=*xp.armed_state();
+		for(const auto &q:p)check(q.inverse_mass>0&&std::isfinite(q.p.x)&&std::isfinite(q.p.y)&&std::isfinite(q.v.x)&&std::isfinite(q.v.y),"invalid capture particle");
+		const overhaul::Vec refhip{n(ref_x)+alignment,n(ref_y)},refaxis{n(rc_x)-n(ref_x),n(rc_y)-n(ref_y)};
+		const overhaul::Vec axis=p[1].p-p[0].p,recorded_axis{n(xc_x)-n(xp_x),n(xc_y)-n(xp_y)};
+		const double err=(p[0].p-refhip).length(),deg=std::atan2(refaxis.cross(axis),refaxis.dot(axis))*180/pi;
+		hip_sq+=err*err;angle_sq+=deg*deg;
+		const double record_err=(overhaul::Vec{n(xp_x),n(xp_y)}-refhip).length(),record_deg=std::atan2(refaxis.cross(recorded_axis),refaxis.dot(recorded_axis))*180/pi;
+		recorded_hip_sq+=record_err*record_err;recorded_angle_sq+=record_deg*record_deg;
+		if(release>=0&&!recovered){
+			const double upright=axis.unit().dot({0,-1});
+			if(a.phase==overhaul::ArmedPhase::Ground&&upright<.7)++premature;
+			if(upright>=std::cos(15*pi/180)&&p[0].p.y<626&&xp.state().supported){
+				recovered=true;++passed;std::cout<<"RECOVERED tick "<<release<<" in "<<(tick-release)*dt<<" s; hip dx "<<p[0].p.x-release_x<<" px\n";
+			}
+		}
+		was_relax=in.relax;last_tick=tick;last_step=steps;++frames;
+	}
+	if(!frames)throw std::runtime_error("No capture rows at selected tick");
+	finish_release(last_tick+1);
+	std::cout<<"CAPTURE frames "<<frames<<" hip_rms_px "<<std::sqrt(hip_sq/frames)<<" torso_rms_deg "<<std::sqrt(angle_sq/frames)
+		<<" recorded_hip_rms_px "<<std::sqrt(recorded_hip_sq/frames)<<" recorded_torso_rms_deg "<<std::sqrt(recorded_angle_sq/frames)<<'\n';
+	std::cout<<"RECOVERY "<<passed<<'/'<<releases<<" passed; "<<failed<<" failed; "<<incomplete<<" incomplete; premature_ground_frames "<<premature<<'\n';
+	return failed||premature||!releases||incomplete?1:0;
+}
 }
 int main(int argc,char **argv){
 	overhaul::ArmedTuning t;t.clockwork_physical=true;
+	if(argc>=3&&std::string(argv[1])=="--capture"){
+		try{return replay_capture(argv[2],argc>=4?std::stoi(argv[3]):-1,t);}
+		catch(const std::exception &e){std::cerr<<"INVALID capture: "<<e.what()<<'\n';return 2;}
+	}
 	if(argc==2&&std::string(argv[1])=="--playable"){
 		int failures=0;
 		for(int dir:{-1,1})for(int aim:{-1,1})for(bool relax:{false,true}){
