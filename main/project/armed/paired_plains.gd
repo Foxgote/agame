@@ -33,6 +33,14 @@ var live_stream_elapsed := 0.0
 var live_stream_path := ""
 var status_label := Label.new()
 var bridge_status_label := Label.new()
+var parity_left: Node2D
+var parity_right: Node2D
+var parity_error := Label.new()
+var parity_max := 0.0
+var parity_sum := 0.0
+var parity_ticks := 0
+var shared_cursor := Vector2.ZERO
+var shared_fire := false
 var tuning_visible := false
 var tuning_command_path := ""
 var tuning_status_path := ""
@@ -83,6 +91,18 @@ func _ready() -> void:
 	parkour_room.call("configure_paired_display")
 	parkour_camera = parkour.get_node("Camera") as Camera2D
 	parkour_camera.zoom = Vector2(0.7, 0.7)
+	if candidate_scene != null and candidate_label != "CLOCKWORK EXACT":
+		var view_script := preload("res://armed/parity_view.gd")
+		parity_left = view_script.new()
+		parity_right = view_script.new()
+		clock_viewport.add_child(parity_left)
+		parkour_viewport.add_child(parity_right)
+		clockwork.hide()
+		parkour_room.hide()
+		parity_error.position = Vector2(20, 650)
+		parity_error.add_theme_font_size_override("font_size", 16)
+		add_child(parity_error)
+		_update_parity_view(false)
 	_ensure_tuning_command_file()
 	write_live_stream_snapshot()
 	_publish_tuning_status("scene")
@@ -179,14 +199,58 @@ func advance_pair(delta: float, move: float, jump: bool, crouch: bool, relax: bo
 	var clock_aim: Vector2 = clockwork.get_local_mouse_position() if shared_aim == null else shared_aim
 	var exact := candidate_scene != null
 	clockwork.advance_tick(move, jump, crouch, relax, trigger if exact else false, clock_aim)
+	shared_cursor = clock_aim
+	shared_fire = trigger if exact else false
 	parkour.set_cursor(clock_aim if exact else parkour.get_local_mouse_position())
 	parkour.advance(delta, move, jump, crouch, relax, plant, trigger if exact else false)
 	pair_tick += 1
 	clock_camera.position.x = clockwork.body_state(0).position.x + 100
 	if exact:
 		parkour_camera.position = clock_camera.position
+	_update_parity_view(true)
 	_append_live_stream_row(_make_pair_row(move, jump, crouch, relax, plant))
 	capture_reset = false
+
+# Render both bodies with the same assets, scale and world camera. The
+# reference data is consumed ONLY here, after independent simulation.
+func _reference_points(a: Dictionary) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	p.resize(12)
+	var mapping := [0,5,7,9,11,1,2,3]
+	for i in 8:
+		p[mapping[i]] = a.atoms[i]
+	var bends := [8,10,4,6]
+	for i in 4:
+		p[bends[i]] = a.segments[i*4+1]
+	return p
+
+func _update_parity_view(count: bool) -> void:
+	if parity_left == null or parity_right == null:
+		return
+	var a: Dictionary = clockwork.body_state(0)
+	var b: Dictionary = parkour.armed_frame()
+	var ref_points := _reference_points(a)
+	var candidate: PackedVector2Array = b.physical
+	parity_left.call("display",ref_points,a.aim_direction,a.facing)
+	parity_right.call("display",candidate,b.aim,b.facing)
+	var sum := 0.0
+	var max_error := 0.0
+	var angle_error := 0.0
+	for i in 12:
+		var d := ref_points[i].distance_to(candidate[i])
+		sum += d*d
+		max_error = maxf(max_error,d)
+	for edge in [[0,1],[1,2],[2,3],[0,4],[4,5],[0,6],[6,7],[1,8],[8,9],[1,10],[10,11]]:
+		var ref_axis := ref_points[edge[1]]-ref_points[edge[0]]
+		var xp_axis := candidate[edge[1]]-candidate[edge[0]]
+		angle_error = maxf(angle_error,absf(rad_to_deg(ref_axis.angle_to(xp_axis))))
+	if count:
+		parity_max = maxf(parity_max,max_error)
+		parity_sum += sum/12.0
+		parity_ticks += 1
+	var actual := bool(b.get("clockwork_physical",false)) and not bool(b.get("clockwork_exact",true))
+	parity_error.text = "XPBD %s | current RMS %.2f px | max %.2f px | angle %.1f deg | run RMS %.2f px" % [
+		"ACTIVE" if actual else "INVALID",sqrt(sum/12),parity_max,angle_error,sqrt(parity_sum/maxi(1,parity_ticks))]
 
 func _append_live_stream_row(row: PackedStringArray) -> void:
 	if live_stream_rows.size() < LIVE_STREAM_LIMIT:
@@ -198,6 +262,10 @@ func _append_live_stream_row(row: PackedStringArray) -> void:
 func reset_pair() -> void:
 	clockwork.reset_sandbox()
 	parkour.reset()
+	parity_max = 0.0
+	parity_sum = 0.0
+	parity_ticks = 0
+	_update_parity_view(false)
 	capture_reset = true
 
 func _ensure_tuning_command_file() -> void:
@@ -336,6 +404,11 @@ func _capture_header() -> PackedStringArray:
 		"parkour_x", "parkour_y", "parkour_vx", "parkour_vy", "parkour_phase", "parkour_support"])
 	for key in TUNING_KEYS:
 		header.push_back("tuning_" + key)
+	if parity_left != null:
+		header.append_array(PackedStringArray(["aim_x","aim_y","fire","xpbd_steps","physical_profile"]))
+		for i in 12:
+			for field in ["ref_x","ref_y","xp_x","xp_y"]:
+				header.push_back(field+"_"+str(i))
 	return header
 
 func _make_pair_row(move: float, jump: bool, crouch: bool, relax: bool, plant: bool) -> PackedStringArray:
@@ -353,6 +426,12 @@ func _make_pair_row(move: float, jump: bool, crouch: bool, relax: bool, plant: b
 		str(parkour_state.phase), str(int(parkour_state.support))])
 	for key in TUNING_KEYS:
 		row.push_back(str(tuning.get(key, "")))
+	if parity_left != null:
+		row.append_array(PackedStringArray([str(shared_cursor.x),str(shared_cursor.y),str(int(shared_fire)),str(parkour_state.get("physical_solver_steps",0)),str(int(parkour_state.get("clockwork_physical",false)))]))
+		var rp := _reference_points(clock_state)
+		var xp: PackedVector2Array = parkour_state.physical
+		for i in 12:
+			row.append_array(PackedStringArray([str(rp[i].x),str(rp[i].y),str(xp[i].x),str(xp[i].y)]))
 	return row
 
 func write_live_stream_snapshot() -> bool:

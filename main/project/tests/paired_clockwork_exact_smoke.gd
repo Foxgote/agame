@@ -1,6 +1,6 @@
 extends SceneTree
 
-const SCENE := preload("res://paired_clockwork_xpbd.tscn")
+const SCENE := preload("res://paired_clockwork_exact.tscn")
 const STEP := 1.0 / 120.0
 var failed := false
 

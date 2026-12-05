@@ -321,7 +321,7 @@ void Body::update_wall(double dt, Vec up, bool standing, bool relaxed, const std
 bool Body::apply_shot_boost(Vec direction, Vec up) {
 	// Ordinary X carry, the old gun-assist experiment and reference sword
 	// boost are distinct. Isolate no-shot locomotion in the new controller.
-	if (armed && (armed->tuning.clockwork_controller || armed->tuning.clockwork_exact)) return false;
+	if (armed && (armed->tuning.clockwork_controller || armed->tuning.clockwork_exact || armed->tuning.clockwork_physical)) return false;
 	if (!armed || up.length() < .5 || facts.supported ||
 			facts.velocity.dot(up) <= 0 || direction.length() < 1e-9 || armed->self_boost_charge <= 0) {
 		return false;
@@ -752,3 +752,5 @@ void Body::track_armed_pose(double dt, Vec up, const Input &in, const std::vecto
 
 // Standalone reference-ordered core for the new exact compatibility profile.
 #include "clockwork_compat_core.inl"
+
+#include "clockwork_physical_controller.inl"

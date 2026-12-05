@@ -52,6 +52,7 @@ struct Rig {
 	std::array<Arm, 2> arms{};
 };
 Rig humanoid();
+Rig clockwork_physical_rig();
 struct Material {
 	double static_friction = .9, kinetic_friction = .65, restitution = 0;
 };
@@ -112,6 +113,10 @@ struct ArmedTuning {
 	// Explicit experimental policy; never selected by terrain shape.
 	bool clockwork_controller = false;
 	bool clockwork_exact = false;
+	bool clockwork_physical = false;
+	// Physical coefficients, not reference transforms. Native test can fit offline.
+	double parity_pose_rate = 1, parity_pose_damping = 1, parity_rotation = 1;
+	double parity_restitution = .5, parity_carry = 1.25, parity_takeoff_extension = 180;
 	bool clockwork_low_carry = true;
 	double run_speed = 200;
 	double run_acceleration = 1600;
@@ -147,6 +152,12 @@ struct ArmedControl {
 	int clockwork_carry_events = 0;
 	double clockwork_recovery_age = 0, clockwork_head_impact = 0, clockwork_jump_lock = 0;
 	Vec clockwork_command_delta{}, clockwork_limb_delta{};
+	std::array<Vec,12> physical_pose_offset{}, physical_pose_lambda{}, physical_previous_offset{};
+	std::array<double,12> physical_pose_weight{};
+	std::array<int,12> physical_pose_anchor{};
+	bool physical_pose_history = false, physical_was_unstable = false;
+	double physical_extra_takeoff = 0, physical_takeoff_time = 0;
+	unsigned long long physical_steps = 0;
 	std::array<HumanoidPose, PoseCount> poses;
 	std::array<int, 10> limit_facing{1,1,1,1,1,1,1,1,1,1};
 	HumanoidPose target{}, previous_target{}, relax_pose{};
@@ -215,6 +226,8 @@ private:
 	void drive(double dt, Vec gravity, const Input &input);
 	void drive_armed(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &input);
 	void drive_clockwork(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &input);
+	void drive_clockwork_physical(double dt, Vec gravity, const std::vector<Surface> &terrain, const Input &input);
+	void solve_clockwork_physical_pose(double dt);
 	void solve_self_contacts();
 	struct CrestFloor { Vec normal; double gap, traction; };
 	std::optional<CrestFloor> crest_floor(double dt, Vec up, const std::vector<Surface> &terrain);

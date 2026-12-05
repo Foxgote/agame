@@ -68,6 +68,42 @@ Rig humanoid() {
 	return r;
 }
 
+Rig clockwork_physical_rig() {
+	Rig r=humanoid();
+	// Reference dimensions and starting geometry, but every point has mass.
+	const int ids[]={0,5,7,9,11,1,2,3};
+	const Vec offsets[]={{0,0},{-5,31},{5,31},{-5,7},{5,7},{0,-23},{0,-29},{0,-38}};
+	const double radii[]={7,6,6,3,3,8,8,8};
+	for(int i=0;i<8;++i)r.points[ids[i]]={offsets[i],1,radii[i]};
+	// Lump 20% of the mass of each endpoint pair at the physical bend;
+	// preserve total mass and approximately the reference inertia.
+	for(int tip:{5,7,9,11}){
+		const bool leg=tip<8;const int anchor=leg?0:1,mid=tip-1;
+		const Vec a=r.points[anchor].rest,b=r.points[tip].rest,axis=b-a;
+		const double l=leg?16:15;
+		const Vec bend=(a+b)*.5+axis.unit().perp()*((leg?-1:1)*std::sqrt(std::max(0.0,l*l-axis.dot(axis)*.25)));
+		r.points[mid]={bend,.2,leg?3.4:2.8};
+		r.points[anchor].mass-=.1;r.points[tip].mass-=.1;
+	}
+	for(auto &l:r.links){
+		l.length=(r.points[l.a].rest-r.points[l.b].rest).length();
+		if(l.a==1&&l.b==2)l.length=4;
+		l.compliance=1.5e-7;
+	}
+	for(auto &j:r.joints){
+		j.rest=angle(r.points[j.b].rest-r.points[j.a].rest,r.points[j.c].rest-r.points[j.b].rest);
+		// Preserve anatomical bend direction and actual joints. The old
+		// reference can rotate its inferred shoulder/hip freely.
+		double lo=-3.141592653589793,hi=3.141592653589793;
+		if(j.b==4||j.b==6){lo=0;hi=2.65;}
+		if(j.b==8||j.b==10){lo=-2.85;hi=0;}
+		if(j.b==1&&j.c==2){lo=-1.25;hi=1.25;}
+		if(j.b==2&&j.c==3){lo=-1.5;hi=1.5;}
+		j.lower=lo-j.rest;j.upper=hi-j.rest;
+	}
+	return r;
+}
+
 Body::Body(Rig rig) :
 		definition(std::move(rig)), points(definition.points.size()), hits(points.size()), safe(points.size()), lengths(definition.links.size()), limits(definition.joints.size()), motors(limits.size()), targets(limits.size()), target_rates(limits.size()) {
 	reset({});
@@ -396,8 +432,11 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 	}
 	// Re-evaluate previous contacts against the current gravity before consuming them.
 	measure(gravity, terrain);
-	const bool new_clockwork = armed && armed->tuning.clockwork_controller;
-	if (new_clockwork) {
+	const bool physical = armed && armed->tuning.clockwork_physical;
+	const bool new_clockwork = armed && (armed->tuning.clockwork_controller || physical);
+	if (physical) {
+		drive_clockwork_physical(dt, gravity, terrain, in);
+	} else if (new_clockwork) {
 		drive_clockwork(dt, gravity, terrain, in);
 	} else if (armed) {
 		drive_armed(dt, gravity, terrain, in);
@@ -410,7 +449,8 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 	// the new mode velocity is actual displacement/sec, so scale acceleration
 	// consistently after the one-time entry conversion. Do not use the old
 	// explicit-Euler/reconstruction branch (it loses gravity in free fall).
-	const Vec step_gravity = new_clockwork && armed->clockwork_carry_active ? gravity * 1.25 : gravity;
+	const Vec step_gravity = new_clockwork && armed->clockwork_carry_active
+		? gravity * (physical ? armed->tuning.parity_carry : 1.25) : gravity;
 	if (new_clockwork) armed->clockwork_head_impact = 0;
 	if (armed) {
 		for (size_t i = 0; i < points.size(); ++i) {
@@ -447,6 +487,7 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 			const auto &l = definition.links[i];
 			solve_distance(points[l.a], points[l.b], l, definition.points[l.b].rest - definition.points[l.a].rest, dt, lengths[i]);
 		}
+		if (physical) solve_clockwork_physical_pose(dt);
 		for (int i = 0; i < int(definition.joints.size()); ++i) {
 			solve_joint(i, dt);
 		}
@@ -473,11 +514,21 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 			if (new_clockwork && (i == 2 || i == 3)) {
 				armed->clockwork_head_impact = std::max(armed->clockwork_head_impact, approach_speed);
 			}
-			const double rebound = clockwork_relax
-					? std::max(0.0, approach_speed) * .5
+			const double rebound = physical
+					? std::max(0.0,approach_speed)*(armed->recovering||in.relax?armed->tuning.parity_restitution:0)
+					: clockwork_relax ? std::max(0.0, approach_speed) * .5
 					: approach_speed > 45 ? material.restitution * approach_speed : 0;
-			p.v += h.normal * std::max(0.0, rebound - vn);
-			if (clockwork_relax) {
+			if (physical && approach_speed>0) {
+				// Restitution uses pre-impact velocity, not penetration correction.
+				p.v += h.normal*(rebound-vn);
+			} else p.v += h.normal * std::max(0.0, rebound - vn);
+			if (physical) {
+				const Vec tangent=h.normal.perp();
+				const double slip=p.v.dot(tangent);
+				const double carry=armed->clockwork_carry_active?armed->tuning.parity_carry:1;
+				const double braked=std::copysign(std::max(0.0,std::abs(slip)*5/6-15*carry),slip);
+				p.v+=tangent*(braked-slip);
+			} else if (clockwork_relax) {
 				if (std::abs(h.normal.x) > .5) {
 					p.v.y = clockwork_brake(p.v.y);
 				} else {
@@ -527,6 +578,7 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 		}
 	}
 	finish_plant(dt);
+	if (physical) ++armed->physical_steps;
 	if (new_clockwork) {
 		// Compatibility telemetry only: derived from the solved body. Never
 		// correct positions, velocities or support after contact resolution.

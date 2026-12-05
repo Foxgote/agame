@@ -564,6 +564,8 @@ Dictionary AtomSandbox::body_state(int index) const {
 	state["velocity"] = screen(b.velocity);
 	state["hp"] = b.hp;
 	state["stability"] = b.stability;
+	state["facing"] = b.side<0?-1:1;
+	state["aim_direction"] = screen(b.aim);
 	state["grounded"] = b.stand;
 	state["tick"] = tick;
 	state["physics_hz"] = 30 * steps_per_reference_tick();

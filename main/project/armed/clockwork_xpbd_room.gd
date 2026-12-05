@@ -7,7 +7,7 @@ func _ready() -> void:
 	lab.reset()
 
 func get_tuning_profile() -> Dictionary:
-	return {"clockwork_exact": 1.0}
+	return {"clockwork_physical": 1.0}
 
 func build_tuning_panel() -> void:
 	super()
@@ -22,7 +22,7 @@ func build_tuning_panel() -> void:
 	tuning_controls.clear()
 	live_tuning.clear()
 	var info := Label.new()
-	info.text = "Exact Clockwork profile\n120 Hz / reference geometry\nNo adjustable parity weights."
+	info.text = "Independent XPBD parity candidate\n12 dynamic points / actual contacts\nNo reference state feedback."
 	box.add_child(info)
 
 func update_camera(_delta: float) -> void:
@@ -33,4 +33,4 @@ func update_camera(_delta: float) -> void:
 		camera.position.x = state.clockwork_root_position.x + 100
 
 func controls_text(phase: String, capture: String) -> String:
-	return "Clockwork exact profile / %s  %s\nA/D move    Space jump    X fall    Mouse aim    Click fire\nR reset    H skeleton    P capture    Fixed 120 Hz" % [phase, capture]
+	return "Clockwork XPBD parity / %s  %s\nA/D move    Space jump    X fall    Mouse aim\nR reset    H skeleton    P capture" % [phase, capture]

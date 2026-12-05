@@ -139,7 +139,7 @@ Dictionary OverhaulPlayground::armed_frame() const {
 	Array surfaces, normals;
 	const double alpha = std::clamp(accumulator * hz, 0.0, 1.0);
 	for (const auto &p : body.particles()) {
-		pose.push_back(cast_vec(body.exact_state() ? p.p : p.previous * (1 - alpha) + p.p * alpha));
+		pose.push_back(cast_vec((body.exact_state() || a->tuning.clockwork_physical) ? p.p : p.previous * (1 - alpha) + p.p * alpha));
 		physical.push_back(cast_vec(p.p));
 	}
 	for (auto p : a->target) {
@@ -165,6 +165,8 @@ Dictionary OverhaulPlayground::armed_frame() const {
 	d["clockwork_root_active"] = a->clockwork_root_active;
 	d["clockwork_controller"] = a->tuning.clockwork_controller;
 	d["clockwork_exact"] = body.exact_state()!=nullptr;
+	d["clockwork_physical"] = a->tuning.clockwork_physical;
+	d["physical_solver_steps"] = int64_t(a->physical_steps);
 	d["clockwork_low_carry"] = a->tuning.clockwork_low_carry;
 	d["clockwork_carry_active"] = a->clockwork_carry_active;
 	d["clockwork_carry_events"] = a->clockwork_carry_events;
@@ -176,7 +178,7 @@ Dictionary OverhaulPlayground::armed_frame() const {
 	d["normals"] = normals;
 	d["phase"] = phase_names[int(a->phase)];
 	const Vector2 sight = cursor - physical[11];
-	d["aim"] = body.exact_state() ? cast_vec(a->aim) : (sight.length_squared() > 1 ? sight.normalized() : cast_vec(a->aim));
+	d["aim"] = (body.exact_state() || a->tuning.clockwork_physical) ? cast_vec(a->aim) : (sight.length_squared() > 1 ? sight.normalized() : cast_vec(a->aim));
 	if (const auto *world=body.exact_state()) {
 		const auto &b=world->bodies[0];
 		PackedVector2Array atoms,velocities,segments;
@@ -222,6 +224,19 @@ void OverhaulPlayground::set_armed_tuning(const godot::String &name, double valu
 		return;
 	}
 	auto &tuning = a->tuning;
+	if (name == "clockwork_physical") {
+		const bool enabled=value>=.5;
+		if(tuning.clockwork_physical!=enabled){
+			auto settings=tuning;
+			settings.clockwork_physical=enabled;
+			settings.clockwork_exact=false;
+			body=Body(enabled?clockwork_physical_rig():humanoid());
+			body.enable_armed();
+			body.armed_control()->tuning=settings;
+			reset();
+		}
+		return;
+	}
 	if (name == "clockwork_exact") {
 		const bool enabled=value>=.5;
 		if(tuning.clockwork_exact!=enabled){
@@ -276,9 +291,10 @@ void OverhaulPlayground::set_armed_tuning(const godot::String &name, double valu
 void OverhaulPlayground::reset_armed_tuning() {
 	auto *a = body.armed_control();
 	if (a) {
-		const bool exact=a->tuning.clockwork_exact;
+		const bool exact=a->tuning.clockwork_exact,physical=a->tuning.clockwork_physical;
 		a->tuning = overhaul::ArmedTuning{};
 		a->tuning.clockwork_exact=exact;
+		a->tuning.clockwork_physical=physical;
 	}
 }
 
