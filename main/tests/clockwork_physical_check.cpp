@@ -149,16 +149,19 @@ int replay_capture(const char *path,int start_tick,const overhaul::ArmedTuning &
 int jump_x_benchmark(const overhaul::ArmedTuning &t){
 	double loss=0;
 	int releases=0,recovered=0,invalid=0;
-	for(int test=0;test<2;++test){
+	for(int test=0;test<3;++test){
 		overhaul::Body xp(overhaul::clockwork_physical_rig());
 		xp.enable_armed();xp.armed_control()->tuning=t;xp.reset({640,612});
 		pb2::Body ref({640,646}),distant({8000,8000});ref.lite=false;ref.tick_scale=.25;
 		double sum=0,angles=0,minx=1e9,minr=1e9,rotx=0,rotr=0,ax=0,ar=0;
 		double normal_x=1e9,normal_r=1e9,start_x=0,start_r=0;
 		int n=0,release=-1;bool was=false,ready=false;
-		for(int k=-240;k<(test?799:717);++k){
+		for(int k=-240;k<(test==2?289:test==1?799:717);++k){
 			overhaul::Input in;in.cursor={test?1677.:1680.,556};
-			if(test){
+			if(test==2){
+				// Dec 6 03:19:39: stationary held jump and X, 12 ticks apart.
+				in.cursor={740.,522.};in.jump=k>=65&&k<177;in.relax=k>=77&&k<179;
+			}else if(test){
 				constexpr int ts[]={0,189,213,289,330,390,473,483,523,585,630,690,799};
 				constexpr double xs[]={1677,1677,1679,1713,1747,1792,1792,1783,1751,1682,1630,1569,1569};
 				for(int j=1;j<13;++j)if(k>=ts[j-1]&&k<ts[j]){in.cursor.x=xs[j-1]+(xs[j]-xs[j-1])*(k-ts[j-1])/(ts[j]-ts[j-1]);break;}
@@ -194,7 +197,7 @@ int jump_x_benchmark(const overhaul::ArmedTuning &t){
 		const double pos=std::sqrt(sum/n),rot=std::sqrt(angles/n);loss+=pos+.25*rot;
 		std::cout<<"jump-X case "<<test<<" hip_rms_px "<<pos<<" torso_rms_deg "<<rot<<'\n';
 	}
-	std::cout<<"JUMP_X_LOSS "<<loss/2<<" recovered "<<recovered<<'/'<<releases<<'\n';
+	std::cout<<"JUMP_X_LOSS "<<loss/3<<" recovered "<<recovered<<'/'<<releases<<'\n';
 	return invalid||recovered!=releases?1:0;
 }
 

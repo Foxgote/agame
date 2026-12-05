@@ -477,12 +477,14 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 		drive(dt, gravity, in);
 	}
 	const bool clockwork_relax = armed && !new_clockwork && armed->clockwork_plains_mode && in.relax;
-	// The Low carry factor changes displacement per native velocity unit. In
-	// the new mode velocity is actual displacement/sec, so scale acceleration
-	// consistently after the one-time entry conversion. Do not use the old
-	// explicit-Euler/reconstruction branch (it loses gravity in free fall).
+	// Low carry converts native velocity to displacement/sec. The physical
+	// rig needs a separate effective acceleration: its pose and constraint
+	// dynamics do not reproduce the reference root/atom momentum transfer.
+	// Calibrated against the held jump-X and turning traces; leave active
+	// gravity, the legacy controller and the exact reference unchanged.
+	constexpr double physical_ragdoll_gravity_scale = .86;
 	const Vec step_gravity = new_clockwork && armed->clockwork_carry_active
-		? gravity * (physical ? armed->tuning.parity_carry_vertical : 1.25) : gravity;
+		? gravity * (physical ? physical_ragdoll_gravity_scale : 1.25) : gravity;
 	if (new_clockwork) armed->clockwork_head_impact = 0;
 	if (armed) {
 		for (size_t i = 0; i < points.size(); ++i) {
