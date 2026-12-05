@@ -205,6 +205,27 @@ int jump_x_benchmark(const overhaul::ArmedTuning &t){
 int main(int argc,char **argv){
 	overhaul::ArmedTuning t;t.clockwork_physical=true;
 	if(argc==2&&std::string(argv[1])=="--jump-x")return jump_x_benchmark(t);
+	if(argc==2&&std::string(argv[1])=="--recovery-latency"){
+		int cases=0,passed=0;double total=0,worst=0;
+		for(int dir:{-1,1})for(int aim:{-1,1})for(int hold:{18,60,120}){
+			overhaul::Body xp(overhaul::clockwork_physical_rig());xp.enable_armed();xp.armed_control()->tuning=t;xp.reset({640,612});
+			overhaul::Input in;in.cursor={640.+aim*120,550};
+			auto step=[&](){xp.step(dt,{0,450},terrain,in);};
+			for(int k=0;k<120;++k)step();
+			in.move=dir;in.jump=true;for(int k=0;k<12;++k)step();
+			in.relax=true;in.jump=false;for(int k=0;k<hold;++k)step();
+			in.relax=false;int contact=-1,ready=-1,streak=0;
+			for(int k=0;k<360;++k){
+				if(contact<0&&(xp.state().supported||xp.state().load_normal.dot({0,-1})>.45))contact=k;
+				step();const auto &a=*xp.armed_state();const auto &p=xp.particles();
+				const bool walking=contact>=0&&!a.recovering&&a.clockwork_stability>=.5&&a.phase==overhaul::ArmedPhase::Ground&&(p[1].p-p[0].p).unit().dot({0,-1})>.7&&xp.state().velocity.x*dir>=100;
+				streak=walking?streak+1:0;
+				if(streak>=6){ready=k-5;break;}
+			}
+			++cases;if(ready>=0){++passed;const double elapsed=(ready-contact)*dt;total+=elapsed;worst=std::max(worst,elapsed);std::cout<<"LATENCY "<<dir<<' '<<aim<<' '<<hold<<' '<<elapsed<<'\n';}else std::cout<<"LATENCY FAIL "<<dir<<' '<<aim<<' '<<hold<<'\n';
+		}
+		std::cout<<"RECOVERY_LATENCY "<<passed<<'/'<<cases<<" mean_s "<<total/std::max(1,passed)<<" worst_s "<<worst<<'\n';return passed==cases?0:1;
+	}
 	if(argc==2&&std::string(argv[1])=="--grounded-recovery"){
 		int cases=0,frames=0;
 		for(int move:{-1,0,1})for(int aim:{-1,1}){

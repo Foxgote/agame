@@ -70,10 +70,16 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	else if(a.clockwork_stability<0){
 		if(loaded||foot_support)a.clockwork_recovery_age+=dt;
 		if(slow&&a.clockwork_recovery_age>=.033&&a.since_load<.08){
-			a.clockwork_stability+= (.02+(nearby_ground?recovery*.04:0))*fraction;
+			a.clockwork_stability+= 1.5*(.02+(nearby_ground?recovery*.04:0))*fraction;
+			// Restore movement authority promptly after the grounded get-up.
+			if(a.clockwork_stability>=0)a.clockwork_stability=.35;
 			if(nearby_ground)a.clockwork_sit=1;
 		}
-	}else a.clockwork_stability=std::min(1.0,a.clockwork_stability+std::max(.1,a.clockwork_stability)*.1*fraction);
+	}else{
+		const double recovery_rate=a.clockwork_recovery_age>0?.25:.1;
+		a.clockwork_stability=std::min(1.0,a.clockwork_stability+std::max(.1,a.clockwork_stability)*recovery_rate*fraction);
+		if(a.clockwork_stability>=1)a.clockwork_recovery_age=0;
+	}
 	a.recovering=a.clockwork_stability<0;
 	const bool active=!in.relax&&!a.recovering;
 	const bool brace=!in.relax&&a.recovering&&a.clockwork_recovery_age>=.033&&(loaded||foot_support);
@@ -193,7 +199,7 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	auto set=[&](int i,int anchor,double weight){a.physical_pose_anchor[i]=anchor;a.physical_pose_weight[i]=weight;a.physical_pose_offset[i]=pose[i]-pose[anchor];};
 	const double vx=velocity.dot(right)/30,vy=velocity.dot(down)/30;
 	if(active||brace){
-		const double pose_strength=brace?.35:std::max(.55,strength);
+		const double pose_strength=brace?.45:std::max(.55,strength);
 		Vec base=hip+down*(34-14*a.clockwork_sit);
 		if((standing||brace)&&reachable)base+=up*(floor_point.dot(up)-base.dot(up));
 		pose[Chest]=hip+(up*(19-7*a.clockwork_sit)+right*(vx*.6)).unit()*length(Hip,Chest);
