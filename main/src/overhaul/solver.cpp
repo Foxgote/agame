@@ -91,7 +91,7 @@ Rig clockwork_physical_rig() {
 		if(l.a==0&&l.b==1)l.radius=6.5;
 		if(l.a==1&&l.b==2)l.radius=5;
 		if(l.a==2&&l.b==3)l.radius=6;
-		l.compliance=1.5e-7;
+		l.compliance=1.2e-7;
 	}
 	for(auto &j:r.joints){
 		j.rest=angle(r.points[j.b].rest-r.points[j.a].rest,r.points[j.c].rest-r.points[j.b].rest);
@@ -103,6 +103,7 @@ Rig clockwork_physical_rig() {
 		if(j.b==1&&j.c==2){lo=-1.25;hi=1.25;}
 		if(j.b==2&&j.c==3){lo=-1.5;hi=1.5;}
 		j.lower=lo-j.rest;j.upper=hi-j.rest;
+		j.compliance *= .8;
 	}
 	return r;
 }
@@ -478,11 +479,11 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 	}
 	const bool clockwork_relax = armed && !new_clockwork && armed->clockwork_plains_mode && in.relax;
 	// Gameplay calibration for the independent physical profile only.
-	// At the paired scene's 450 px/s^2 input, active gravity is 480 and
-	// ragdoll gravity is 420. Preserve the caller's direction and magnitude
+	// At the paired scene's 450 px/s^2 input, active gravity is 600 and
+	// ragdoll gravity is 540. Preserve the caller's direction and magnitude
 	// scaling; the reference and other controllers keep their original gravity.
 	const bool carrying = new_clockwork && armed->clockwork_carry_active;
-	const double gravity_scale = physical ? (carrying ? 14.0/15 : 16.0/15)
+	const double gravity_scale = physical ? (carrying ? 6.0/5 : 4.0/3)
 		: carrying ? 1.25 : 1.0;
 	const Vec step_gravity = gravity * gravity_scale;
 	if (new_clockwork) armed->clockwork_head_impact = 0;

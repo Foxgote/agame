@@ -130,8 +130,8 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 			if(movement*along>0&&std::abs(along)>.3)command(tangent*(movement*30));
 			const double jump_strength=std::max(.65,strength);
 			const double extra=t.parity_takeoff_extension*jump_strength;
-			// Physical gameplay launch: 270 px/s at the nominal 240 setting.
-			const double physical_launch=t.jump_speed*(9.0/8)*jump_strength;
+			// Physical gameplay launch: 320 px/s at the nominal 240 setting.
+			const double physical_launch=t.jump_speed*(4.0/3)*jump_strength;
 			command(up*std::max(0.0,physical_launch+extra-velocity.dot(up)));
 			a.physical_extra_takeoff=extra;a.physical_takeoff_time=1.0/30;
 			a.clockwork_jump_lock=.16;a.since_foot_support=1;standing=false;launched=true;
