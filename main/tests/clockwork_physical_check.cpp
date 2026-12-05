@@ -75,23 +75,30 @@ Score run(int scenario,const overhaul::ArmedTuning &t,bool holdout){
 int main(int argc,char **argv){
 	overhaul::ArmedTuning t;t.clockwork_physical=true;
 	if(argc==2&&std::string(argv[1])=="--playable"){
-		overhaul::Body xp(overhaul::clockwork_physical_rig());
-		xp.enable_armed();xp.armed_control()->tuning=t;xp.reset({640,612});
-		overhaul::Input in;in.cursor={800,550};
-		auto step=[&](int n){for(int i=0;i<n;++i)xp.step(dt,{0,450},terrain,in);};
-		step(120);
-		const double initial_x=xp.particles()[0].p.x;
-		in.move=1;step(120);
-		const double moved=xp.particles()[0].p.x-initial_x;
-		in.move=0;step(30);
-		const double pre_jump=xp.particles()[0].p.y;
-		in.jump=true;step(12);in.jump=false;
-		double apex=xp.particles()[0].p.y;
-		for(int i=0;i<60;++i){step(1);apex=std::min(apex,xp.particles()[0].p.y);}
-		std::cout<<"walk_px "<<moved<<" jump_rise_px "<<pre_jump-apex<<" solver_steps "<<xp.armed_state()->physical_steps<<'\n';
-		check(moved>20,"ground movement stuck");
-		check(pre_jump-apex>20,"jump stuck");
-		return 0;
+		int failures=0;
+		for(int dir:{-1,1})for(int aim:{-1,1})for(bool relax:{false,true}){
+			overhaul::Body xp(overhaul::clockwork_physical_rig());
+			xp.enable_armed();xp.armed_control()->tuning=t;xp.reset({640,612});
+			overhaul::Input in;in.cursor={640.+aim*120,550};
+			unsigned long long tick=0;
+			auto step=[&](int n){for(int i=0;i<n;++i){
+				xp.step(dt,{0,450},terrain,in);++tick;
+				check(!xp.exact_state()&&xp.armed_state()->physical_steps==tick,"solver bypass");
+				for(const auto &p:xp.particles())check(p.inverse_mass>0&&std::isfinite(p.p.x)&&std::isfinite(p.p.y)&&std::isfinite(p.v.x)&&std::isfinite(p.v.y),"invalid particle");
+			}};
+			step(120);const double start=xp.particles()[0].p.x;
+			in.move=dir;step(120);const double travel=dir*(xp.particles()[0].p.x-start);
+			const double y=xp.particles()[0].p.y;
+			in.jump=true;step(12);in.jump=false;in.relax=relax;
+			double miny=xp.particles()[0].p.y;
+			for(int k=0;k<60;++k){step(1);miny=std::min(miny,xp.particles()[0].p.y);}
+			in.relax=false;in.move=0;step(600);
+			const double stability=xp.armed_state()->clockwork_stability;
+			const bool ok=travel>100&&y-miny>35&&stability>=.5;
+			std::cout<<"dir "<<dir<<" aim "<<aim<<" X "<<relax<<" travel "<<travel<<" rise "<<y-miny<<" recovered "<<stability<<" "<<(ok?"PASS":"FAIL")<<'\n';
+			failures+=!ok;
+		}
+		return failures?1:0;
 	}
 	bool holdout=false,gate=false;
 	for(int i=1;i<argc;++i){

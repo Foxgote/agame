@@ -83,9 +83,13 @@ void Body::prepare_plant(const std::vector<Surface> &terrain, const Input &in) {
 }
 
 double Body::motor_cap(const Joint &joint, double dt) const {
-	// The new policy uses a single endpoint velocity actuator. Keep passive
-	// anatomical limits but do not run an independent active angle servo.
-	if (armed && (armed->tuning.clockwork_controller || armed->tuning.clockwork_physical)) return 0;
+	// Physical parity uses a bounded passive rest-angle spring only while
+	// unstable; active movement remains driven by endpoint velocities.
+	if (armed && armed->tuning.clockwork_controller) return 0;
+	if (armed && armed->tuning.clockwork_physical) {
+		if (!armed->recovering) return 0;
+		return joint.torque * joint.effort * armed->tuning.parity_joint_spring * dt * dt;
+	}
 	double effort = joint.effort * authority;
 	if (armed && (joint.c == definition.arms[1].elbow || joint.c == definition.arms[1].hand)) {
 		effort = joint.effort * std::max(.58, authority);

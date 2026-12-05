@@ -88,6 +88,9 @@ Rig clockwork_physical_rig() {
 	for(auto &l:r.links){
 		l.length=(r.points[l.a].rest-r.points[l.b].rest).length();
 		if(l.a==1&&l.b==2)l.length=4;
+		if(l.a==0&&l.b==1)l.radius=6.5;
+		if(l.a==1&&l.b==2)l.radius=5;
+		if(l.a==2&&l.b==3)l.radius=6;
 		l.compliance=1.5e-7;
 	}
 	for(auto &j:r.joints){
@@ -193,9 +196,16 @@ void Body::solve_joint(int i, double dt) {
 		const double excursion = wrap(side * current_angle - j.rest);
 		return side * (excursion - std::clamp(excursion, j.lower, j.upper));
 	};
+	const bool physical=armed&&armed->tuning.clockwork_physical;
 	const int side = armed ? armed->facing : 1;
 	double error = limit_error(side);
-	if (armed && armed->limit_facing[i] != side) {
+	if(physical){
+		// A facing change is an animation/control choice, not a physical
+		// impact. Both signed flexions are admissible in the 2D projection.
+		const double max_angle=j.b==4||j.b==6?2.65:j.b==8||j.b==10?2.85:j.b==2&&j.c==3?1.5:j.b==1&&j.c==2?1.25:3.141592653589793;
+		error=current_angle-std::clamp(current_angle,-max_angle,max_angle);
+	}
+	if (!physical && armed && armed->limit_facing[i] != side) {
 		// Turning the artwork must not project a knee instantly across its passive stop.
 		if (error == 0) armed->limit_facing[i] = side;
 		else {
@@ -273,23 +283,24 @@ void Body::measure(Vec gravity, const std::vector<Surface> &terrain) {
 			}
 		}
 	}
-	if(armed&&armed->tuning.clockwork_physical&&up.dot(up)>.5){
-		// Include stationary load-bearing soles even if the sweep reports
-		// no positive penetration correction on this particular step.
-		for(int i:definition.feet){
-			const auto &p=points[i];
-			for(const auto &surface:terrain){
-				const Vec edge=surface.b-surface.a;
-				const double len2=edge.dot(edge);
-				if(len2<1e-12)continue;
-				Vec n=edge.unit().perp();if(n.dot(up)<0)n=n*-1;
-				if(n.dot(up)<.55||p.v.dot(n)>45)continue;
-				const double along=(p.p-surface.a).dot(edge)/len2;
-				if(along<0||along>1)continue;
-				const double gap=(p.p-(surface.a+edge*along)).dot(n)-p.radius;
-				if(gap>=-.5&&gap<=1.5){
-					facts.load_normal+=n;facts.support_normal+=n;
-					facts.traction=std::max(facts.traction,surface.material.static_friction);
+	if (armed && armed->tuning.clockwork_physical && up.dot(up) > .5) {
+		// A resting sole may have no penetration correction this tick.
+		for (int i : definition.feet) {
+			const auto &p = points[i];
+			for (const auto &surface : terrain) {
+				const Vec edge = surface.b - surface.a;
+				const double length2 = edge.dot(edge);
+				if (length2 < 1e-12) continue;
+				Vec normal = edge.unit().perp();
+				if (normal.dot(up) < 0) normal = normal * -1;
+				if (normal.dot(up) < .55 || p.v.dot(normal) > 45) continue;
+				const double t = (p.p - surface.a).dot(edge) / length2;
+				if (t < 0 || t > 1) continue;
+				const double gap = (p.p - surface.a - edge * t).dot(normal) - p.radius;
+				if (gap >= -.5 && gap <= 1.5) {
+					facts.load_normal += normal;
+					facts.support_normal += normal;
+					facts.traction = std::max(facts.traction, surface.material.static_friction);
 				}
 			}
 		}
@@ -471,7 +482,7 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 	// consistently after the one-time entry conversion. Do not use the old
 	// explicit-Euler/reconstruction branch (it loses gravity in free fall).
 	const Vec step_gravity = new_clockwork && armed->clockwork_carry_active
-		? gravity * (physical ? armed->tuning.parity_carry : 1.25) : gravity;
+		? gravity * (physical ? armed->tuning.parity_carry_vertical : 1.25) : gravity;
 	if (new_clockwork) armed->clockwork_head_impact = 0;
 	if (armed) {
 		for (size_t i = 0; i < points.size(); ++i) {
@@ -490,13 +501,8 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 		safe[i] = p.previous = p.p;
 		hits[i].count = 0;
 		if (p.inverse_mass > 0) {
-			if (clockwork_relax) {
-				p.p += p.v * dt;
-				p.v += gravity * dt;
-			} else {
-				p.v += step_gravity * dt;
-				p.p += p.v * dt;
-			}
+			p.v += step_gravity * dt;
+			p.p += p.v * dt;
 		}
 	}
 	solve_contacts(terrain);
@@ -547,21 +553,9 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 				const Vec tangent=h.normal.perp();
 				const double slip=p.v.dot(tangent);
 				const double carry=armed->clockwork_carry_active?armed->tuning.parity_carry:1;
-				// The active controller already accounts for whole-body ground
-				// drag. Applying the reference's full atom brake again at
-				// every foot contact arrests locomotion.
-				if(armed->recovering||in.relax){
-					const double braked=std::copysign(std::max(0.0,std::abs(slip)*5/6-15*carry),slip);
-					p.v+=tangent*(braked-slip);
-				}else{
-					// Only Coulomb drag on non-sole impacts. Active sole
-					// locomotion has its own ground-drive law above.
-					const bool sole=(i==definition.feet[0]||i==definition.feet[1])&&h.normal.dot(gravity.unit()*-1)>.55;
-					if(!sole){
-						const double bound=.15*std::max(0.0,approach_speed);
-						p.v+=tangent*std::clamp(-slip,-bound,bound);
-					}
-				}
+				const double braked=std::copysign(std::max(0.0,std::abs(slip)*5/6-15*carry),slip);
+				// Ground drive already applies its own braking during active stance.
+				if (armed->recovering || in.relax) p.v += tangent * (braked - slip);
 			} else if (clockwork_relax) {
 				if (std::abs(h.normal.x) > .5) {
 					p.v.y = clockwork_brake(p.v.y);

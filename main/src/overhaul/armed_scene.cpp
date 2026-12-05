@@ -255,6 +255,14 @@ void OverhaulPlayground::set_armed_tuning(const godot::String &name, double valu
 		tuning.clockwork_low_carry = value >= .5;
 		if (!tuning.clockwork_low_carry) a->clockwork_carry_active = false;
 	}
+	else if (name == "parity_pose_rate") tuning.parity_pose_rate = std::clamp(value, 0.0, 10.0);
+	else if (name == "parity_pose_damping") tuning.parity_pose_damping = std::clamp(value, 0.0, 10.0);
+	else if (name == "parity_rotation") tuning.parity_rotation = std::clamp(value, 0.0, 5.0);
+	else if (name == "parity_joint_spring") tuning.parity_joint_spring = std::clamp(value, 0.0, 5.0);
+	else if (name == "parity_restitution") tuning.parity_restitution = std::clamp(value, 0.0, 1.0);
+	else if (name == "parity_carry") tuning.parity_carry = std::clamp(value, 0.1, 4.0);
+	else if (name == "parity_carry_vertical") tuning.parity_carry_vertical = std::clamp(value, 0.1, 4.0);
+	else if (name == "parity_takeoff_extension") tuning.parity_takeoff_extension = std::clamp(value, 0.0, 500.0);
 	else if (name == "run_speed") tuning.run_speed = std::clamp(value, 0.0, 800.0);
 	else if (name == "run_acceleration") tuning.run_acceleration = std::clamp(value, 0.0, 8000.0);
 	else if (name == "air_acceleration") tuning.air_acceleration = std::clamp(value, 0.0, 3000.0);
