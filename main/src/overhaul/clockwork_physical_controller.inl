@@ -21,8 +21,8 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	if(a.clockwork_stability>-.1&&std::abs((in.cursor-hip).dot(right))>1)
 		a.facing=(in.cursor-hip).dot(right)>0?1:-1;
 	const bool loaded=has_gravity&&facts.load_normal.dot(up)>.45;
-	bool head_loaded=false;
-	for(int i:{Neck,Head})head_loaded|=touching(hits[i],up);
+	// A head-first landing is still a valid recovery contact. Do not
+	// disable recovery just because the head is touching the floor.
 	const bool foot_support=has_gravity&&facts.supported;
 	a.since_load=loaded?0:a.since_load+dt;
 	a.since_foot_support=foot_support?0:a.since_foot_support+dt;
@@ -43,18 +43,42 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	}
 	const bool reachable=floor_gap<43&&floor_gap>12;
 	const bool near_support=foot_support||(reachable&&a.clockwork_jump_lock<=0&&facts.velocity.dot(up)<90);
+	// Clockwork Low recovery uses native hip speed, not a mandatory ground
+	// contact. A slow airborne body can recover; nearby ground accelerates it.
+	// Undo the carry unit conversion before comparing to 4/8 px per 30 Hz tick.
+	Vec native_hip_velocity=points[Hip].v;
+	if(a.clockwork_carry_active){
+		native_hip_velocity.x/=t.parity_carry;
+		native_hip_velocity.y/=t.parity_carry_vertical;
+	}
+	const double recovery=((points[FreeFoot].p+points[LeadFoot].p)*.5-chest).dot(up)<70?2:1;
+	const bool slow=native_hip_velocity.length()<120*recovery;
+	// Source probes look down to nearby ground and up for headroom. Here
+	// query the same real terrain; do not create an invisible support body.
+	bool headroom=true;
+	for(const auto &surface:terrain){
+		const Vec e=surface.b-surface.a;
+		const double det=up.cross(e);
+		if(std::abs(det)<1e-9)continue;
+		const Vec d=surface.a-hip;
+		const double distance=d.cross(e)/det, along=d.cross(up)/det;
+		if(distance>=0&&distance<=20&&along>=0&&along<=1){headroom=false;break;}
+	}
+	const bool nearby_ground=has_gravity&&floor_gap<=60&&headroom;
 	if(in.relax)a.clockwork_stability=std::min(-.1,a.clockwork_stability);
 	else if(a.clockwork_stability>=0&&a.clockwork_head_impact>150&&loaded)a.clockwork_stability=-.1;
 	else if(a.clockwork_stability<0){
-		if((loaded||foot_support)&&points[Hip].v.length()<240)
-			a.clockwork_stability+=.06*fraction;
+		if(slow){
+			a.clockwork_stability+= (.02+(nearby_ground?recovery*.04:0))*fraction;
+			if(nearby_ground)a.clockwork_sit=1;
+		}
 	}else a.clockwork_stability=std::min(1.0,a.clockwork_stability+std::max(.1,a.clockwork_stability)*.1*fraction);
 	a.recovering=a.clockwork_stability<0;
 	const bool active=!in.relax&&!a.recovering;
-	const bool brace=!in.relax&&a.recovering&&loaded;
+	const bool brace=!in.relax&&a.recovering&&(loaded||foot_support);
 	bool standing=active&&near_support&&a.clockwork_jump_lock<=0&&facts.velocity.dot(up)<90&&has_gravity;
 	a.boot_ready=standing&&foot_support;
-	a.clockwork_sit=in.crouch?std::min(1.0,a.clockwork_sit+(.5/14)*5*fraction)
+	a.clockwork_sit=(in.crouch||in.relax||a.recovering)?std::min(1.0,a.clockwork_sit+(.5/14)*5*fraction)
 		:std::max(0.0,a.clockwork_sit-.3*fraction);
 	const double strength=std::clamp(a.clockwork_stability,0.0,1.0);
 	// Low's displacement multiplier is represented as a change of effective
@@ -133,7 +157,7 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 			for(int i:{Chest,Neck,Head})dv[i]+=roll;
 			for(int i:{Hip,FreeFoot,LeadFoot})dv[i]+=roll*-1;
 			dv[Chest]+=right*(move*.5*scale);
-		}else if(loaded&&!head_loaded&&points[Hip].v.length()<240){
+		}else if((loaded||foot_support)&&slow){
 			// Supported bracing kick, not a forced airborne upright target.
 			dv[Hip]+=up*(.5*scale);dv[Chest]+=up*(.5*scale);
 			dv[FreeHand]+=up*scale;dv[Neck]+=up*scale;dv[Head]+=up*scale;
@@ -162,7 +186,7 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	if(active||brace){
 		const double pose_strength=brace?.35:std::max(.55,strength);
 		Vec base=hip+down*(34-14*a.clockwork_sit);
-		if(standing&&reachable)base+=up*(floor_point.dot(up)-base.dot(up));
+		if((standing||brace)&&reachable)base+=up*(floor_point.dot(up)-base.dot(up));
 		pose[Chest]=hip+(up*(19-7*a.clockwork_sit)+right*vx).unit()*length(Hip,Chest);
 		pose[Neck]=pose[Chest]+(up*4+right*(vx*.3)).unit()*length(Chest,Neck);
 		pose[Head]=pose[Neck]+(up*(9+a.aim.dot(right)*a.facing*5)+right*(a.aim.dot(down)*a.facing*5)).unit()*length(Neck,Head);

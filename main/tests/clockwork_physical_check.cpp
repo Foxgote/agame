@@ -33,7 +33,7 @@ Score run(int scenario,const overhaul::ArmedTuning &t,bool holdout){
 		if(k){
 			overhaul::Input in;
 			const int start=holdout?150:120;
-			in.move=drop?(scenario==1?(holdout?-1:1):0):(scenario==2?0:scenario==3?1:-1);
+			in.move=drop?(scenario==1?(holdout?-1:1):0):(scenario==2?0:(scenario==3||scenario==5)?1:-1);
 			in.jump=!drop&&k>=start&&k<start+(holdout?6:12);
 			in.relax=drop||((scenario>=4)&&k>=start+(holdout?19:12)&&k<start+(holdout?65:80));
 			const double angle=scenario==1||scenario>=4?(holdout?-.071:.055)*(k-start):-.35;
@@ -98,6 +98,44 @@ int main(int argc,char **argv){
 			std::cout<<"dir "<<dir<<" aim "<<aim<<" X "<<relax<<" travel "<<travel<<" rise "<<y-miny<<" recovered "<<stability<<" "<<(ok?"PASS":"FAIL")<<'\n';
 			failures+=!ok;
 		}
+		return failures?1:0;
+	}
+	if(argc==2&&std::string(argv[1])=="--recovery"){
+		// Same finite room and spawn height as the Godot playground, including
+		// wall-adjacent spawns. Exercise both runtime step rates, eight fixed
+		// cursor directions, three X hold times, and ground/air releases.
+		const std::vector<overhaul::Surface> box{
+			{{210,170},{210,610},{},false,true},{{210,610},{1160,610}},
+			{{1160,610},{1160,170},{},false,true},{{1160,170},{210,170}}};
+		int failures=0,total=0;
+		for(int hz:{60,120})for(int pos:{225,300,640,1135})
+		for(int dir:{-1,0,1})for(int aim:{0,1,2,3,4,5,6,7})
+		for(int hold:{30,120,360})for(bool jump:{false,true}){
+			overhaul::Body xp(overhaul::clockwork_physical_rig());
+			xp.enable_armed();xp.armed_control()->tuning=t;xp.reset({double(pos),575});
+			overhaul::Input in;in.cursor={pos+120*std::cos(aim*pi/4),550+120*std::sin(aim*pi/4)};
+			unsigned long long ticks=0;
+			auto step=[&](int n){for(int i=0;i<n;++i){
+				xp.step(1.0/hz,{0,450},box,in);++ticks;
+				check(!xp.exact_state()&&xp.armed_state()->physical_steps==ticks,"solver bypass");
+				for(const auto &p:xp.particles())check(p.inverse_mass>0&&std::isfinite(p.p.x)&&std::isfinite(p.p.y)&&std::isfinite(p.v.x)&&std::isfinite(p.v.y),"invalid particle");
+			}};
+			step(hz/2);in.move=dir;
+			if(jump){in.jump=true;step(hz/10);in.jump=false;}
+			in.relax=true;step(hold*hz/120);
+			check(xp.armed_state()->recovering,"X did not enter relax");
+			in.relax=false;in.move=0;step(hz);
+			const auto &p=xp.particles();
+			const double upright=(p[1].p-p[0].p).unit().dot({0,-1});
+			const double x=p[0].p.x;
+			// Drive away from the nearest wall, not into it.
+			const int walk=x<680?1:-1;in.move=walk;step(hz/2);
+			const double travel=walk*(xp.particles()[0].p.x-x);
+			const double stability=xp.armed_state()->clockwork_stability;
+			const bool ok=upright>=.7&&travel>=40&&stability>=.5&&!xp.armed_state()->recovering;
+			++total;if(!ok){++failures;if(failures<=12)std::cerr<<"FAIL recovery hz="<<hz<<" spawn="<<pos<<" dir="<<dir<<" aim="<<aim<<" hold="<<hold<<" jump="<<jump<<" upright="<<upright<<" travel="<<travel<<" stability="<<stability<<'\n';}
+		}
+		std::cout<<"RECOVERY "<<total-failures<<'/'<<total<<" passed; "<<failures<<" failed\n";
 		return failures?1:0;
 	}
 	bool holdout=false,gate=false;
