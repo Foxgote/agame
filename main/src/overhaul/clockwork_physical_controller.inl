@@ -24,29 +24,70 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	const bool loaded=has_gravity&&facts.load_normal.dot(up)>.45;
 	bool head_loaded=false;
 	for(int i:{Neck,Head})head_loaded|=touching(hits[i],up);
-	const bool foot_support=has_gravity&&facts.supported;
-	a.since_load=loaded?0:a.since_load+dt;
+	// A resting swept disk can have zero blocked displacement this step.
+	// Query actual sole proximity as well as the previous impulse contacts.
+	bool foot_support=has_gravity&&facts.supported;
+	Vec support_normal=facts.support_normal;
+	double support_height=0;
+	double best_gap=1e9;
+	if(has_gravity){
+		for(int id:definition.feet){
+			const auto &foot=points[id];
+			for(const auto &surface:terrain){
+				const Vec edge=surface.b-surface.a;
+				const double len2=edge.dot(edge);
+				if(len2<1e-12)continue;
+				Vec normal=edge.unit().perp();
+				if(normal.dot(up)<0)normal=normal*-1;
+				if(normal.dot(up)<.55)continue;
+				const double along=(foot.p-surface.a).dot(edge)/len2;
+				if(along<0||along>1)continue;
+				const Vec nearest=surface.a+edge*along;
+				const double gap=(foot.p-nearest).dot(normal)-foot.radius;
+				if(gap>=-.5&&gap<1.5&&gap<best_gap&&foot.v.dot(normal)<45){
+					best_gap=gap;support_normal=normal;support_height=nearest.dot(up);foot_support=true;
+				}
+			}
+		}
+	}
+	a.since_load=(loaded||foot_support)?0:a.since_load+dt;
 	a.since_foot_support=foot_support?0:a.since_foot_support+dt;
 	// Real support can alternate between feet during gait. Do not require
 	// simultaneous contact, or substitute a virtual floor/root collider.
 	const bool near_support=foot_support||(a.since_foot_support<.045&&facts.velocity.dot(up)<30);
-	if(in.relax)a.clockwork_stability=std::min(-.1,a.clockwork_stability);
-	else if(a.clockwork_head_impact>90||(loaded&&upright<.35))a.clockwork_stability=std::min(-.15,a.clockwork_stability);
-	else if(a.clockwork_stability<0){
-		if(loaded&&points[Hip].v.length()<240&&!head_loaded)
-			a.clockwork_stability+=.06*fraction;
-	}else a.clockwork_stability=std::min(1.0,a.clockwork_stability+std::max(.1,a.clockwork_stability)*.1*fraction);
+	if(in.relax){
+		a.clockwork_stability=std::min(-.1,a.clockwork_stability);
+		a.clockwork_recovery_age=0;
+	}else{
+		// Enter fall on a genuine impact, not repeatedly on resting contacts.
+		if(a.clockwork_stability>=0&&a.clockwork_head_impact>150&&a.since_load<.05){
+			a.clockwork_stability=-.1;
+			a.clockwork_recovery_age=0;
+		}
+		if(a.clockwork_stability<0){
+			if((loaded||foot_support)&&points[Hip].v.length()<240){
+				a.clockwork_recovery_age+=dt;
+				a.clockwork_stability=std::min(0.0,a.clockwork_stability+.35*dt);
+			}
+		}else{
+			a.clockwork_stability=std::min(1.0,a.clockwork_stability+2*dt);
+		}
+	}
 	a.recovering=a.clockwork_stability<0;
 	const bool active=!in.relax&&!a.recovering;
-	bool standing=active&&near_support&&upright>.5&&facts.velocity.dot(up)<45&&has_gravity;
+	bool standing=active&&near_support&&facts.velocity.dot(up)<45&&has_gravity;
 	a.boot_ready=standing&&foot_support;
+	const bool brace_recovery=!in.relax&&a.recovering&&(loaded||foot_support);
+	const bool pose_body=active||brace_recovery;
 	a.clockwork_sit=in.crouch?std::min(1.0,a.clockwork_sit+(.5/14)*5*fraction)
 		:std::max(0.0,a.clockwork_sit-.3*fraction);
 	const double strength=std::clamp(a.clockwork_stability,0.0,1.0);
+	const double pose_strength=brace_recovery?std::clamp(.35+a.clockwork_recovery_age,.35,.8):std::max(.55,strength);
 	// Low's displacement multiplier is represented as a change of effective
 	// velocity units at the unstable-state boundary. Reverse the conversion
 	// on recovery; toggling X in one unstable interval cannot stack boosts.
-	const bool carry=t.clockwork_low_carry&&a.recovering;
+	const bool carry=t.clockwork_low_carry&&a.physical_was_unstable;
+	a.physical_was_unstable=a.recovering;
 	if(carry!=a.clockwork_carry_active){
 		const double ratio=carry?t.parity_carry:1/t.parity_carry;
 		for(auto &p:points)if(p.inverse_mass>0)p.v=p.v*ratio;
@@ -68,16 +109,21 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	}
 	a.clockwork_jump_lock=std::max(0.0,a.clockwork_jump_lock-dt);
 	const double movement=move*(strength<.5?.4:1);
-	const Vec tangent=foot_support&&facts.support_normal.length()>.5?facts.support_normal.perp():right;
+	const Vec tangent=foot_support&&support_normal.length()>.5?support_normal.perp():right;
+	// Buffer edge presses; allow held jump on actual support too.
+	if(in.jump&&!jump_held)a.buffer=.15;
+	else a.buffer=std::max(0.0,a.buffer-dt);
 	bool launched=false;
 	if(standing){
 		const double along=velocity.dot(tangent)/30;
 		const double requested=clockwork_ground_brake(along,fraction)+movement*(2-a.clockwork_sit*.75)*1.5*clockwork_ground_gain(fraction)*(t.run_acceleration/1600);
 		command(tangent*((requested-along)*30));
-		if(in.jump&&a.clockwork_jump_lock<=0){
+		if((in.jump||a.buffer>0)&&a.clockwork_jump_lock<=0){
+			a.buffer=0;
 			if(movement*along>0&&std::abs(along)>.3)command(tangent*(movement*30));
-			const double extra=t.parity_takeoff_extension*strength;
-			command(up*std::max(0.0,t.jump_speed*strength+extra-velocity.dot(up)));
+			const double jump_strength=std::max(.65,strength);
+			const double extra=t.parity_takeoff_extension*jump_strength;
+			command(up*std::max(0.0,t.jump_speed*jump_strength+extra-velocity.dot(up)));
 			a.physical_extra_takeoff=extra;a.physical_takeoff_time=1.0/30;
 			a.clockwork_jump_lock=.09;a.since_foot_support=1;standing=false;launched=true;
 		}
@@ -126,24 +172,33 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	auto length=[&](int i,int j){for(const auto &l:definition.links)if(l.a==i&&l.b==j)return l.length;return (definition.points[i].rest-definition.points[j].rest).length();};
 	auto set=[&](int i,int anchor,double weight){a.physical_pose_anchor[i]=anchor;a.physical_pose_weight[i]=weight;a.physical_pose_offset[i]=pose[i]-pose[anchor];};
 	const double vx=velocity.dot(right)/30,vy=velocity.dot(down)/30;
-	if(active){
-		const Vec base=hip+down*(34-14*a.clockwork_sit);
+	if(pose_body){
+		// Match the actual contact plane when supported; don't continually
+		// ask the feet to chase a floor that moves with a collapsing hip.
+		Vec base=hip+down*(34-14*a.clockwork_sit);
+		if(standing&&best_gap<1e8)base+=up*(support_height-base.dot(up));
 		pose[Chest]=hip+(up*(19-7*a.clockwork_sit)+right*vx).unit()*length(Hip,Chest);
 		pose[Neck]=pose[Chest]+(up*4+right*(vx*.3)).unit()*length(Chest,Neck);
 		pose[Head]=pose[Neck]+(up*(9+a.aim.dot(right)*a.facing*5)+right*(a.aim.dot(down)*a.facing*5)).unit()*length(Neck,Head);
-		set(Chest,Hip,.5*strength);set(Neck,Chest,.5*strength);set(Head,Neck,.5*strength);
+		set(Chest,Hip,.65*pose_strength);set(Neck,Chest,.5*pose_strength);set(Head,Neck,.5*pose_strength);
 		if(standing)phase-=.2*(2-a.clockwork_sit*.75)*movement*fraction;
 		for(int j=0;j<2;++j){
 			const int foot=definition.feet[j],knee=foot-1;Vec endpoint;
 			const double sign=j==0?1:-1;
-			if(standing)endpoint=base+right*(sign*std::sin(phase)*13)+up*(points[foot].radius-sign*std::cos(phase)*10*std::abs(movement)*(1-a.clockwork_sit));
+			if(standing||brace_recovery){
+				const double stride=std::abs(movement)>.01?sign*std::sin(phase)*13:sign*5;
+				// One foot remains planted while the other swings. No target
+				// may penetrate the support plane.
+				const double lift=std::max(0.0,-sign*std::cos(phase)*10*std::abs(movement)*(1-a.clockwork_sit));
+				endpoint=base+right*stride+up*(points[foot].radius+lift);
+			}
 			else if(launched)endpoint=base+right*(-vx+(j==0?-5:5));
 			else{
 				const Vec off=limited(j==0?Vec{vx*5*(vy+5)*.1,16+(vy+5)*2}:Vec{vx*2*vy*.1,21},31);
 				endpoint=base+up*31+right*off.x+down*off.y;
 			}
 			reach(pose,Hip,knee,foot,endpoint,length(Hip,knee),length(knee,foot),-a.facing);
-			set(foot,Hip,.5*strength);set(knee,Hip,.18*strength);
+			set(foot,Hip,.65*pose_strength);set(knee,Hip,.3*pose_strength);
 		}
 	}
 	for(int j=0;j<2;++j){
@@ -167,7 +222,7 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 		p.v+=impulse_delta*p.inverse_mass;q.v+=impulse_delta*-q.inverse_mass;
 	}
 	a.physical_previous_offset=a.physical_pose_offset;a.physical_pose_history=true;
-	a.pose_authority=active?strength:0;authority=a.pose_authority;
+	a.pose_authority=pose_body?pose_strength:0;authority=a.pose_authority;
 	jump_held=in.jump;
 	(void)terrain;
 }

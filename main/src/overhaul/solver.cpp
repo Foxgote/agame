@@ -273,6 +273,27 @@ void Body::measure(Vec gravity, const std::vector<Surface> &terrain) {
 			}
 		}
 	}
+	if(armed&&armed->tuning.clockwork_physical&&up.dot(up)>.5){
+		// Include stationary load-bearing soles even if the sweep reports
+		// no positive penetration correction on this particular step.
+		for(int i:definition.feet){
+			const auto &p=points[i];
+			for(const auto &surface:terrain){
+				const Vec edge=surface.b-surface.a;
+				const double len2=edge.dot(edge);
+				if(len2<1e-12)continue;
+				Vec n=edge.unit().perp();if(n.dot(up)<0)n=n*-1;
+				if(n.dot(up)<.55||p.v.dot(n)>45)continue;
+				const double along=(p.p-surface.a).dot(edge)/len2;
+				if(along<0||along>1)continue;
+				const double gap=(p.p-(surface.a+edge*along)).dot(n)-p.radius;
+				if(gap>=-.5&&gap<=1.5){
+					facts.load_normal+=n;facts.support_normal+=n;
+					facts.traction=std::max(facts.traction,surface.material.static_friction);
+				}
+			}
+		}
+	}
 	facts.supported = facts.support_normal.dot(facts.support_normal) > 0;
 	facts.support_normal = facts.support_normal.unit();
 	facts.load_normal = facts.load_normal.unit();
@@ -526,8 +547,21 @@ void Body::step(double dt, Vec gravity, const std::vector<Surface> &terrain, con
 				const Vec tangent=h.normal.perp();
 				const double slip=p.v.dot(tangent);
 				const double carry=armed->clockwork_carry_active?armed->tuning.parity_carry:1;
-				const double braked=std::copysign(std::max(0.0,std::abs(slip)*5/6-15*carry),slip);
-				p.v+=tangent*(braked-slip);
+				// The active controller already accounts for whole-body ground
+				// drag. Applying the reference's full atom brake again at
+				// every foot contact arrests locomotion.
+				if(armed->recovering||in.relax){
+					const double braked=std::copysign(std::max(0.0,std::abs(slip)*5/6-15*carry),slip);
+					p.v+=tangent*(braked-slip);
+				}else{
+					// Only Coulomb drag on non-sole impacts. Active sole
+					// locomotion has its own ground-drive law above.
+					const bool sole=(i==definition.feet[0]||i==definition.feet[1])&&h.normal.dot(gravity.unit()*-1)>.55;
+					if(!sole){
+						const double bound=.15*std::max(0.0,approach_speed);
+						p.v+=tangent*std::clamp(-slip,-bound,bound);
+					}
+				}
 			} else if (clockwork_relax) {
 				if (std::abs(h.normal.x) > .5) {
 					p.v.y = clockwork_brake(p.v.y);

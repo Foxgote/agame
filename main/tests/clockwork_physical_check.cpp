@@ -74,6 +74,25 @@ Score run(int scenario,const overhaul::ArmedTuning &t,bool holdout){
 }
 int main(int argc,char **argv){
 	overhaul::ArmedTuning t;t.clockwork_physical=true;
+	if(argc==2&&std::string(argv[1])=="--playable"){
+		overhaul::Body xp(overhaul::clockwork_physical_rig());
+		xp.enable_armed();xp.armed_control()->tuning=t;xp.reset({640,612});
+		overhaul::Input in;in.cursor={800,550};
+		auto step=[&](int n){for(int i=0;i<n;++i)xp.step(dt,{0,450},terrain,in);};
+		step(120);
+		const double initial_x=xp.particles()[0].p.x;
+		in.move=1;step(120);
+		const double moved=xp.particles()[0].p.x-initial_x;
+		in.move=0;step(30);
+		const double pre_jump=xp.particles()[0].p.y;
+		in.jump=true;step(12);in.jump=false;
+		double apex=xp.particles()[0].p.y;
+		for(int i=0;i<60;++i){step(1);apex=std::min(apex,xp.particles()[0].p.y);}
+		std::cout<<"walk_px "<<moved<<" jump_rise_px "<<pre_jump-apex<<" solver_steps "<<xp.armed_state()->physical_steps<<'\n';
+		check(moved>20,"ground movement stuck");
+		check(pre_jump-apex>20,"jump stuck");
+		return 0;
+	}
 	bool holdout=false,gate=false;
 	for(int i=1;i<argc;++i){
 		const std::string k=argv[i];if(k=="--holdout"){holdout=true;continue;}if(k=="--gate"){gate=true;continue;}
