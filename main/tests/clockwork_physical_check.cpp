@@ -205,6 +205,49 @@ int jump_x_benchmark(const overhaul::ArmedTuning &t){
 int main(int argc,char **argv){
 	overhaul::ArmedTuning t;t.clockwork_physical=true;
 	if(argc==2&&std::string(argv[1])=="--jump-x")return jump_x_benchmark(t);
+	if(argc==2&&std::string(argv[1])=="--grounded-recovery"){
+		int cases=0,frames=0;
+		for(int move:{-1,0,1})for(int aim:{-1,1}){
+			overhaul::Body xp(overhaul::clockwork_physical_rig());xp.enable_armed();xp.armed_control()->tuning=t;xp.reset({640,612});
+			overhaul::Input in;in.cursor={640.+aim*120,550};
+			auto step=[&](){xp.step(dt,{0,450},terrain,in);};
+			for(int k=0;k<120;++k)step();
+			in.move=move;in.jump=true;for(int k=0;k<12;++k)step();
+			in.relax=true;for(int k=0;k<18;++k)step();
+			check(xp.state().load_normal.dot({0,-1})<.45,"test must release X in flight");
+			in.relax=false;in.jump=false;in.move=0;bool landed=false;int airborne=0;
+			for(int k=0;k<360;++k){
+				landed=landed||xp.state().load_normal.dot({0,-1})>.45||xp.state().supported;
+				step();
+				if(!landed){
+					const auto &a=*xp.armed_state();
+					check(a.recovering&&a.clockwork_stability<0&&!a.boot_ready,"airborne recovery activated before contact");
+					for(int i:{1,2,3,4,5,6,7})check(a.physical_pose_weight[i]==0,"airborne torso/leg pose drive activated before contact");
+					++airborne;
+				}
+			}
+			check(landed&&airborne>=10,"insufficient pre-contact samples");
+			const auto &p=xp.particles();check(!xp.armed_state()->recovering&&xp.state().supported&&(p[1].p-p[0].p).unit().dot({0,-1})>.7,"grounded recovery did not finish");
+			++cases;frames+=airborne;
+		}
+		std::cout<<"GROUNDED_RECOVERY "<<cases<<" cases; "<<frames<<" pre-contact frames; no premature pose drive\n";return 0;
+	}
+	if(argc==2&&std::string(argv[1])=="--walk-oscillation"){
+		double angular=0,tilt=0,accel=0,height=0;int n=0;
+		for(int dir:{-1,1})for(int aim:{-1,1}){
+			overhaul::Body xp(overhaul::clockwork_physical_rig());xp.enable_armed();xp.armed_control()->tuning=t;xp.reset({640,612});
+			overhaul::Input in;in.cursor={640.+aim*120,550};double last=0,prev=0;
+			for(int k=0;k<720;++k){
+				in.move=k<120?0:k<360?dir:k<600?-dir:0;xp.step(dt,{0,450},terrain,in);
+				const auto &p=xp.particles();const double angle=std::atan2(p[1].p.x-p[0].p.x,p[0].p.y-p[1].p.y)*180/pi,da=std::remainder(angle-last,360.);
+				if(k>=122&&k<600){angular+=da*da;tilt+=angle*angle;accel+=(da-prev)*(da-prev);height+=(p[0].p.y-613)*(p[0].p.y-613);++n;}
+				last=angle;prev=da;
+			}
+		}
+		const double step_rms=std::sqrt(angular/n),tilt_rms=std::sqrt(tilt/n);
+		std::cout<<"WALK angular_step_rms "<<step_rms<<" tilt_rms "<<tilt_rms<<" angular_acceleration_rms "<<std::sqrt(accel/n)<<" hip_height_rms "<<std::sqrt(height/n)<<'\n';
+		return step_rms>.55||tilt_rms>20?1:0;
+	}
 	if(argc>=3&&std::string(argv[1])=="--capture"){
 		try{return replay_capture(argv[2],argc>=4?std::stoi(argv[3]):-1,t);}
 		catch(const std::exception &e){std::cerr<<"INVALID capture: "<<e.what()<<'\n';return 2;}

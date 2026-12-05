@@ -115,7 +115,7 @@ struct ArmedTuning {
 	bool clockwork_exact = false;
 	bool clockwork_physical = false;
 	// Physical coefficients, not reference transforms.
-	double parity_pose_rate = .625, parity_pose_damping = 1.35, parity_rotation = 1.0;
+	double parity_pose_rate = .5, parity_pose_damping = 2.0, parity_rotation = 1.0;
 	double parity_joint_spring = .125;
 	double parity_restitution = .5, parity_carry = 1.25, parity_carry_vertical = 1.25;
 	double parity_takeoff_extension = 180;

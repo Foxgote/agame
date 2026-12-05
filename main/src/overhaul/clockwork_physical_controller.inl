@@ -43,8 +43,8 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 	}
 	const bool reachable=floor_gap<43&&floor_gap>12;
 	const bool near_support=foot_support||(reachable&&a.clockwork_jump_lock<=0&&facts.velocity.dot(up)<90);
-	// Clockwork Low recovery uses native hip speed, not a mandatory ground
-	// contact. A slow airborne body can recover; nearby ground accelerates it.
+	// Recovery is a grounded action: do not gain stability before a load contact.
+	// A brief contact grace period allows natural bouncing during get-up.
 	// Undo the carry unit conversion before comparing to 4/8 px per 30 Hz tick.
 	Vec native_hip_velocity=points[Hip].v;
 	if(a.clockwork_carry_active){
@@ -65,17 +65,18 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 		if(distance>=0&&distance<=20&&along>=0&&along<=1){headroom=false;break;}
 	}
 	const bool nearby_ground=has_gravity&&floor_gap<=60&&headroom;
-	if(in.relax)a.clockwork_stability=std::min(-.1,a.clockwork_stability);
-	else if(a.clockwork_stability>=0&&a.clockwork_head_impact>150&&loaded)a.clockwork_stability=-.1;
+	if(in.relax){a.clockwork_stability=std::min(-.1,a.clockwork_stability);a.clockwork_recovery_age=0;}
+	else if(a.clockwork_stability>=0&&a.clockwork_head_impact>150&&loaded){a.clockwork_stability=-.1;a.clockwork_recovery_age=0;}
 	else if(a.clockwork_stability<0){
-		if(slow){
+		if(loaded||foot_support)a.clockwork_recovery_age+=dt;
+		if(slow&&a.clockwork_recovery_age>=.033&&a.since_load<.08){
 			a.clockwork_stability+= (.02+(nearby_ground?recovery*.04:0))*fraction;
 			if(nearby_ground)a.clockwork_sit=1;
 		}
 	}else a.clockwork_stability=std::min(1.0,a.clockwork_stability+std::max(.1,a.clockwork_stability)*.1*fraction);
 	a.recovering=a.clockwork_stability<0;
 	const bool active=!in.relax&&!a.recovering;
-	const bool brace=!in.relax&&a.recovering&&(loaded||foot_support);
+	const bool brace=!in.relax&&a.recovering&&a.clockwork_recovery_age>=.033&&(loaded||foot_support);
 	bool standing=active&&near_support&&a.clockwork_jump_lock<=0&&facts.velocity.dot(up)<90&&has_gravity;
 	// Stability can recover before the actual torso is upright. Keep stance
 	// actuators engaged (they perform the physical get-up), but don't expose
@@ -165,7 +166,7 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 			for(int i:{Chest,Neck,Head})dv[i]+=roll;
 			for(int i:{Hip,FreeFoot,LeadFoot})dv[i]+=roll*-1;
 			dv[Chest]+=right*(move*.5*scale);
-		}else if((loaded||foot_support)&&slow){
+		}else if((loaded||foot_support)&&slow&&a.clockwork_recovery_age>=.033){
 			// Supported bracing kick, not a forced airborne upright target.
 			dv[Hip]+=up*(.5*scale);dv[Chest]+=up*(.5*scale);
 			dv[FreeHand]+=up*scale;dv[Neck]+=up*scale;dv[Head]+=up*scale;
@@ -195,7 +196,7 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 		const double pose_strength=brace?.35:std::max(.55,strength);
 		Vec base=hip+down*(34-14*a.clockwork_sit);
 		if((standing||brace)&&reachable)base+=up*(floor_point.dot(up)-base.dot(up));
-		pose[Chest]=hip+(up*(19-7*a.clockwork_sit)+right*vx).unit()*length(Hip,Chest);
+		pose[Chest]=hip+(up*(19-7*a.clockwork_sit)+right*(vx*.6)).unit()*length(Hip,Chest);
 		pose[Neck]=pose[Chest]+(up*4+right*(vx*.3)).unit()*length(Chest,Neck);
 		pose[Head]=pose[Neck]+(up*(9+a.aim.dot(right)*a.facing*5)+right*(a.aim.dot(down)*a.facing*5)).unit()*length(Neck,Head);
 		set(Chest,Hip,.65*pose_strength);set(Neck,Chest,.5*pose_strength);set(Head,Neck,.5*pose_strength);
@@ -228,7 +229,7 @@ void Body::drive_clockwork_physical(double dt,Vec gravity,const std::vector<Surf
 		auto &p=points[i];auto &q=points[a.physical_pose_anchor[i]];
 		const double w=p.inverse_mass+q.inverse_mass;
 		if(w<=0)continue;
-		const Vec rate=a.physical_pose_history?limited((a.physical_pose_offset[i]-a.physical_previous_offset[i])*(1/dt),450):Vec{};
+		const Vec rate=a.physical_pose_history?limited((a.physical_pose_offset[i]-a.physical_previous_offset[i])*(1/dt),180)*.25:Vec{};
 		const double damping=1-std::exp(-25*t.parity_pose_damping*dt);
 		const Vec impulse_delta=(rate-(p.v-q.v))*(damping/w);
 		p.v+=impulse_delta*p.inverse_mass;q.v+=impulse_delta*-q.inverse_mass;
