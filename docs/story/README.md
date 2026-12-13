@@ -5,13 +5,19 @@ staying awake is a privilege.
 
 ## Current direction
 
-**[The promise of waking up](agame-story-directive.md) · 13 December 2026 · Locked for draft two**
+**[The promise of waking up](agame-story-directive.md) · 13 December 2026 · Main story complete through the collapse**
 
 The inhabitants already distrust Core. When Izu arrives alive from beyond the Voidshield, people wonder whether
 it has been safe outside for years. Core seizes the ship’s records. Then the promised awakening dates disappear.
 
-The directive settles who introduced Preservation, what Core learns from Cirrus-9 and why the two sides race
-to the pillars. It takes precedence over the earlier material below.
+The directive takes precedence over the earlier material below. Read
+[why Core keeps quiet](agame-story-directive.md#why-core-keeps-quiet), then
+[the last pillar](agame-story-directive.md#the-last-pillar) and
+[the end of the revolution](agame-story-directive.md#everyone-wakes-up).
+Whether Izu escapes aboard Cirrus-9 as the world collapses remains open.
+
+[The journey inward](agame-campaign-route.md) records the opening levels and a working route through four rings.
+The six-pillar layout is provisional.
 
 ## Earlier material
 
@@ -26,6 +32,6 @@ memory capsules.
 
 ## Where to resume
 
-Follow one district from a promised awakening to an indefinite clearance order. What does Core announce? What can
-Atapchi verify? What does Izu understand before the assistant starts translating? See the
+Trace the warnings from the sleeping district to the rival’s last stand. What can the player spot early and
+misinterpret until the celebration? Keep track of what Izu can understand for himself. See the
 [open questions](agame-story-directive.md#still-open).
