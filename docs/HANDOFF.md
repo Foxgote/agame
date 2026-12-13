@@ -1,5 +1,7 @@
 # 2D Prototype Handoff
 
+For the player physics build being carried into the official project, see the [Moving Anchor handoff](PHYSICS_BUILD_HANDOFF.md).
+
 ## Run
 
 Open `main/project/project.godot` with Godot 4.6 and run `main.tscn`. The project currently needs no imported artwork and does not load the C++ extension.
