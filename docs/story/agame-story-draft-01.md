@@ -146,8 +146,7 @@ assistant can do this here. A human specialist can also do it. Later transitions
 ### 5 · The way out
 
 They escape through maintenance and water reclamation infrastructure. Give them physical parkour, machinery, periods of
-quiet and time to start learning each other’s language. The voice can teach Izu. Let Atapchi’s footsteps and his
-habitual “Wait up!” become familiar without drawing attention to them.
+quiet and time to start learning each other’s language. The voice can teach Izu.
 
 A maintenance engineer with resistance ties offers a brief stop, workshop access and a ride through the service network
 to a district already under Preservation. A small group survives there among the sleepers. The arrangement is a favour
@@ -217,12 +216,10 @@ VR device beside them. Its placement is open.
 The current ending reverses the stowaway’s role. Izu must use the skills his family taught him to get others away from
 the collapsing world. He has spent years trying to stop flying.
 
-**Atapchi’s fate is open.** If he is lost, the voice at the singularity could say “Izu! Wait up!” The player has
-learned to expect the sound of him catching up. This time there are only the engines.
+**Atapchi’s fate is open.**
 
-The preferred staging lets the player wait as long as they need. Starting the engines is the only way forward. Cirrus-9
-departs. Cut to Izu’s hand on the flight stick. It tilts. Credits before we see the trajectory. Decide later how much
-uncertainty to leave around his acceptance of loss. The nature of the voices stays unresolved.
+Cirrus-9 departs. Cut to Izu’s hand on the flight stick. It tilts. Credits before we see the trajectory.
+Decide later how much uncertainty to leave around his acceptance of loss. The nature of the voices stays unresolved.
 
 ## Draft two — Start here
 

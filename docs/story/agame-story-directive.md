@@ -164,7 +164,9 @@ so the player can recognise the difference without an explanation.
 - Which observation convinces Core? Which warnings reach the player, and when does Izu understand them?
 - Why does the AI need someone at the pedestal? What would destroying a pillar prevent? How does the completed
   system initiate descent?
-- What does the rival say at the last pillar? Does the rival survive? What becomes of Atapchi and the voices?
+- What does the rival say at the last pillar? Does the rival survive?
+- What becomes of Atapchi?
+- What are the voices Izu heard during the voyage?
 
 *Nineteen Eighty-Four* is a reference for daily life under a permanent emergency. Neuromance already lets Atapchi
 remember an experience he bought. Whether anyone can rewrite his own memories remains an open question.
