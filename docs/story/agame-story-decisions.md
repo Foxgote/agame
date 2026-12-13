@@ -1,10 +1,11 @@
 # Tidal Locked — Story decisions
 
+> **Draft one archive.** The [current directive](agame-story-directive.md) retains Izu’s personal stake and the
+> pedestal interaction. It supersedes the timing of Core’s reversal and the competing claims below.
+
 ## 13 December 2026 · Opening conflict and Izu’s grief
 
-**Draft one decisions.** The [Core rewrite](core-rewrite.md) is a later proposal. It reopens the circumstances of the
-confiscation and the factions’ motives. Keep the distinction between Izu’s personal recordings and the scientific
-evidence in mind.
+Keep the distinction between Izu’s personal recordings and the scientific evidence in mind.
 
 ### The interruption
 
@@ -55,16 +56,14 @@ What the comparison reveals, who at Core understands it first, how the AI tries 
 chooses once he learns the truth. The nature of the voices and a possible alternate ending in which Izu chooses to join
 them remain undecided.
 
-## Latest story draft
+## First story draft
 
-[Read the 13 December first draft and second-draft questions](agame-story-draft-01.md). This is the current outline. It
-carries the earlier decisions above forward with revisions to the opening, the AI’s role and the proposed ending.
+[Read the 13 December first draft and second-draft questions](agame-story-draft-01.md).
 
 ## Draft one addendum — The race for the pillars
 
-**Locked for now.** The race and the recurring squad leader update “The race inward” in
-[the first draft](agame-story-draft-01.md). In that version, Core and the resistance compete to bring the same pillars
-online. The [Core proposal](core-rewrite.md) leaves the identity and motives of the competing teams open.
+**Superseded version.** Both sides originally competed to bring the same pillars online. In the
+[current race](agame-story-directive.md#the-race), Core tries to prevent activation.
 
 ### What a claim means
 

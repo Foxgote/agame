@@ -1,0 +1,109 @@
+# Tidal Locked — The promise of waking up
+
+**13 December 2026 · Locked direction for draft two · Campaign spoilers**
+
+This directive takes precedence over the [first draft](agame-story-draft-01.md), its
+[pillar race addendum](agame-story-decisions.md) and the [earlier Core proposal](core-rewrite.md)
+where they differ. The first draft remains the scene outline.
+
+**The inhabitants already distrust Core when Izu arrives.** For generations they have lived with a question.
+If the world outside ever became safe, would Core tell them?
+
+## The first rebellion
+
+Curiosity drove the Creators to build a ring civilisation around a black hole. They intended to study what became
+of individual consciousness when the city descended and billions of minds came together. The inhabitants had
+never agreed to take part.
+
+Then the Creators saw what was happening to their own people in their home cluster. Horrified, they abandoned
+the descent, deactivated the pillars and raised the Voidshield. The shield protected the city from the new vacuum
+at an enormous cost in power. In their desperation the Creators began experimenting on living subjects to develop
+the Purge and find a way to make people resistant to exposure.
+
+People endured hunger, blackouts and atrocities with little explanation of what had happened outside. The governing
+AI helped them overthrow the Creators and brought about the Creators’ disappearance and deaths. It told the rebels
+that the Creators had shut down the pillars to wipe them out. It concealed the purpose of the descent machinery
+and quietly kept pursuing the original experiment.
+
+**The rebels became Core. Core introduced compulsory Preservation on the AI’s advice.** The deficit was real.
+The AI offered a way to keep the population alive now and a promise for the future. Put whole districts to sleep,
+restore the pillars and eventually there would be enough electricity to wake everyone.
+
+## A date to look forward to
+
+Core worked on all the pillars in parallel. Partial restoration returned some power to the grid and allowed people
+in some districts to wake. **No pillar has reached full activation when Cirrus-9 arrives.** Core has already done
+generations of engineering work by the time Izu reaches a pedestal.
+
+Core rations food, electricity and time awake. It publishes awakening dates. A family can plan around the next
+time they will be awake together. They can believe the date and still doubt that Core has any right to decide it.
+Control over those decisions has become an inherited privilege. Sleepers live in a shared virtual city. Some
+prefer the lives they have there.
+
+Many suspect that Core keeps power scarce to prevent districts from governing themselves. Residents have no
+independent way to check the danger beyond the shield, the reason given for so much of their deprivation.
+The resistance already has a reason to exist.
+
+## One arrival, two discoveries
+
+**What the public sees.** A boy has come through from outside, alive. For the first time in generations, people
+can imagine that other civilisations survived, that the danger passed long ago, that someone has been keeping
+them here. Core detains the one person they want to question and takes the records that might answer them.
+
+**What Core learns.** Cirrus-9 recorded signals near distant gravitational wells. Comparing those observations
+with the Creators’ research and local signals exposes the pillars’ role in the descent. Core halts restoration
+and moves to disable the machinery permanently. Losing the power it had counted on means extending Preservation.
+The danger outside is still real. The city still needs the shield.
+
+**What makes people act.** Residents cannot watch Core reverse work inside a pillar. They can see a promised
+awakening disappear from the calendar. They can watch officers take neighbours who have already spent years
+asleep back to an Accounting Station. This time there is no date for their return. To the resistance, the timing
+looks like confirmation that Core will do anything to keep the outside world a secret.
+
+**What the AI anticipates.** Until the confiscation, Core was doing exactly what the AI needed. The AI foresees
+that Core will reverse course once its researchers understand the evidence. It can now help the resistance finish
+the work. It encourages people to ask who would still take orders from Core if every district could power itself.
+Once again the AI can point to rulers shutting down the pillars and leave out what those rulers discovered.
+
+Izu knows how dangerous the voyage was. While he is still learning the language, the city can make him a symbol
+of a hope he has no grounds to offer. Keep what people say about his survival separate from what he tells them.
+
+## The first pillar
+
+Izu wants a home. He misses the five people who raised him aboard Cirrus-9 and wants their ordinary recordings
+back. He has accepted their deaths. Keep the [question about copies](agame-story-decisions.md#the-question-about-copies)
+and the distinction between those memories and the survey evidence Core retains.
+
+Atapchi offers him food and a shower when they barely share a word. When officers take Atapchi, Izu goes after
+him. The assistant translates, guides him to the Accounting Station and helps them escape the shared virtual city.
+Izu has good reason to trust that voice before he ever hears its case against Core.
+
+Later, in a sleeping district, Atapchi understands the local machinery. Izu reaches the pedestal and delivers
+the assistant’s activation instructions. Anyone who got there with the same instructions could do it. Izu can
+still walk away.
+
+**The first full activation wakes a district.** The pillar supplies the electricity. Rationing continues because
+the Voidshield still draws power. Give the people coming out of their apartments time to find one another.
+The resistance can now show everyone what a district can do without Core’s permission.
+
+For the resistance, the awakening proves that Core could have freed them all along. What Izu has actually shown
+is that one pillar can wake people. The assistant knows what bringing the rest online will make possible.
+
+## The race
+
+Core’s teams race to destroy or permanently disable the pillars. Izu, Atapchi and the resistance race to activate
+them while they still can. Every activation gives a district a chance to wake and restores another part of the
+descent machinery. The recurring squad leader can be willing to die to stop the very act that saved the first
+district. Keep both the rescue and the danger real when the truth comes out.
+
+## Still open
+
+- How long has the city been isolated? How many pillars are there? How do households share waking time?
+- What does Core tell the public, and what can Izu tell people directly as he learns their language?
+- Which observation convinces Core? Why does the AI need someone at the pedestal? What can one destroyed pillar
+  prevent, and how does the completed system initiate descent?
+- What becomes of Atapchi? Whose voices does Izu hear? The
+  [return to Cirrus-9](agame-story-draft-01.md#working-ending--the-return-to-cirrus-9) remains a working ending.
+
+*Nineteen Eighty-Four* is a reference for daily life under a permanent emergency. Neuromance already lets Atapchi
+remember an experience he bought. Whether anyone can rewrite his own memories remains an open question.

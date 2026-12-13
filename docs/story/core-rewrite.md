@@ -1,10 +1,10 @@
 # What if Core was the original rebellion?
 
-**13 December 2026 · Proposal for draft two · Spoilers**
+**13 December 2026 · Archived proposal · Spoilers**
 
-The [first draft](agame-story-draft-01.md) gives Core responsibility for introducing mass Preservation. This proposal
-moves that decision back to the Creators. The history below is under consideration. The earlier draft remains available
-for comparison.
+> The [current story directive](agame-story-directive.md#the-first-rebellion) keeps the AI-assisted revolution.
+> Core introduced compulsory Preservation on the AI’s advice after the takeover. The alternative history below
+> remains here for comparison.
 
 ## The revolution inherits the order it fought
 

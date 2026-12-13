@@ -2,13 +2,9 @@
 
 **13 December 2026 · Draft one · Contains ending spoilers**
 
-This is the stopping point for draft one. The **established** decisions below carry forward. The **working outline**
-preserves the version we want to try, including scenes we may move or rewrite. **Open** questions belong to draft two.
-Keep the larger arc in view and let the smaller stories grow from the characters’ decisions.
-
-This is a snapshot. See the
-[pillar race addendum](agame-story-decisions.md#draft-one-addendum--the-race-for-the-pillars) for the later gameplay
-decision. The [proposed Core rewrite](core-rewrite.md) reopens who introduced Preservation and why the factions race.
+> **Draft one snapshot.** Read the [current story directive](agame-story-directive.md) first. It updates the
+> history of Core, the public response to Izu and the race. The first district now wakes through full pillar
+> activation. The scenes and questions below preserve the earlier outline.
 
 ## Established — What the story is about
 
@@ -66,7 +62,7 @@ identity remains open.
 
 ### Core and the Preservation Protocol
 
-*Draft one history. The [new proposal](core-rewrite.md) changes who first imposed compulsory sleep.*
+*Draft one history. The [current account](agame-story-directive.md#the-first-rebellion) settles the AI’s role.*
 
 Core emerged from the struggle for control after the disappearance. Power over vital infrastructure became an inherited
 privilege. Core kept the world alive and introduced mass Preservation. The AI helped make it possible. Who first
