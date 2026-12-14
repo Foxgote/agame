@@ -1,13 +1,13 @@
 # Tidal Locked — The promise of waking up
 
-**13 December 2026 · Main story through the collapse · Ending spoilers**
+**Updated 14 December 2026 · Main story through the collapse · Ending spoilers**
 
 > A boy accidentally saves the world by arriving, then destroys it trying to set it free.
 
 This directive takes precedence over the [first draft](agame-story-draft-01.md), its
 [pillar race addendum](agame-story-decisions.md) and the [earlier Core proposal](core-rewrite.md)
-where they differ. The first draft remains the scene outline. The [campaign route](agame-campaign-route.md)
-separates the opening sequence from the proposed layout of the rings.
+where they differ. The [campaign route](agame-campaign-route.md#the-opening) updates the first draft’s opening
+with the dock escape and the weeks before clearance. Later level boundaries remain provisional.
 
 **The inhabitants already distrust Core when Izu arrives.** For generations they have lived with a question.
 If the world outside ever became safe, would Core tell them?
@@ -40,18 +40,31 @@ generations of engineering work by the time Izu reaches a pedestal.
 
 Core rations food, electricity and time awake. It publishes awakening dates. A family can plan around the next
 time they will be awake together. They can believe the date and still doubt that Core has any right to decide it.
-Control over those decisions has become an inherited privilege. Sleepers live in a shared virtual city. Some
-prefer the lives they have there.
+Control over those decisions has become an inherited privilege.
+
+Sleepers live in a shared virtual city. Many want to stay. Some who fought induction lose themselves in the
+lives they build there. Others who once welcomed the escape find it unbearable to know that everything around
+them is simulated and they cannot leave. Someone can love the place and still want the right to unplug.
 
 Many suspect that Core keeps power scarce to prevent districts from governing themselves. Residents have no
 independent way to check the danger beyond the shield, the reason given for so much of their deprivation.
-The resistance already has a reason to exist.
+
+## Contact with the outside
+
+The demand to re-establish contact with other civilisations gives people a cause they can share across
+districts, awake or asleep. Some believe the Voidshield is a hoax. Others hope someone survived beyond it.
+They suspect Core is deliberately keeping that hope from spreading. The danger outside is real. Who else
+might have survived is a different question.
+
+Izu’s arrival gives that hope a face. Core has taken the records that might settle a question whole
+generations have lived with. The AI can encourage people to see the confiscation as an attempt to prevent
+them from finding out for themselves. How Izu learns what people have come to believe about him is open.
 
 ## One arrival, two discoveries
 
-**What the public sees.** A boy has come through from outside, alive. For the first time in generations, people
-can imagine that other civilisations survived, that the danger passed long ago, that someone has been keeping
-them here. Core detains the one person they want to question and takes the records that might answer them.
+**What Core knows at the docks.** The arrival of a living witness is extraordinary in itself. Core detains
+Izu before understanding the significance of the survey data. He escapes. Over the next few weeks, while
+Atapchi cares for him, Core has time to study what he brought.
 
 **What Core learns.** Cirrus-9 recorded signals near distant gravitational wells. Comparing those observations
 with the Creators’ research and local signals exposes the pillars’ role in the descent. Core halts restoration
@@ -100,9 +113,14 @@ Izu wants a home. He misses the five people who raised him aboard Cirrus-9 and w
 back. He has accepted their deaths. Keep the [question about copies](agame-story-decisions.md#the-question-about-copies)
 and the distinction between those memories and the survey evidence Core retains.
 
-Atapchi offers him food and a shower when they barely share a word. When officers take Atapchi, Izu goes after
-him. The assistant translates, guides him to the Accounting Station and helps them escape the shared virtual city.
-Izu has good reason to trust that voice before he ever hears its case against Core.
+When officers take Atapchi, Izu goes after the person who has spent weeks looking after him. The squad leader
+recognises the fugitive from the docks. The assistant intervenes in Izu’s own language, guides him to the
+Accounting Station and helps them escape the shared virtual city. Izu has good reason to trust that voice
+before he ever hears its case against Core.
+
+The pair need somewhere to go. An undercover resistance member helps them reach a sleeping district without
+revealing her allegiance. The assistant offers to help restore power. Whether that could also get Atapchi
+back home is the question to carry into [the next levels](agame-campaign-route.md#where-to-resume).
 
 Later, in a sleeping district, Atapchi understands the local machinery. Izu reaches the pedestal and delivers
 the assistant’s activation instructions. Anyone who got there with the same instructions could do it. Izu can
@@ -139,7 +157,7 @@ Keep the outcome in doubt through the fight and into the celebration.
 
 ## Everyone wakes up
 
-Izu and the resistance overthrow Core. The Steward loses power. The lights come on across the rings and the
+Izu and the resistance overthrow Core. Core’s leader loses power. The lights come on across the rings and the
 last sleepers wake. Give the victory time. Let people come out of their apartments and find the faces they
 have waited years to see.
 
@@ -168,5 +186,11 @@ so the player can recognise the difference without an explanation.
 - What becomes of Atapchi?
 - What are the voices Izu heard during the voyage?
 
-*Nineteen Eighty-Four* is a reference for daily life under a permanent emergency. Neuromance already lets Atapchi
-remember an experience he bought. Whether anyone can rewrite his own memories remains an open question.
+## Thematic references
+
+*Nineteen Eighty-Four* is a reference for daily life under a permanent emergency and for the difficulty of
+verifying what a government says about the outside world.
+
+**A possibility to hint at.** The Creators’ experiments may have touched a shared plane of consciousness
+connecting those who fell into black holes. Atapchi can remember Chicago without ever having been there.
+If something remembers Izu, what does that establish about who or what survived? Leave the parallel open.

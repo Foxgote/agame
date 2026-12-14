@@ -1,11 +1,23 @@
 # Tidal Locked — Story archive
 
-**Campaign and ending spoilers.** A stowaway who spent years trying to get off a ship finds a home in a city where
+**Campaign and ending spoilers.** A stowaway who spent years trying to get off a ship seeks a home in a city where
 staying awake is a privilege.
+
+## Where to resume
+
+**14 December 2026 · End of 3-2, then 4-1 and 4-2.**
+[Continue from the sleeping district](agame-campaign-route.md#where-to-resume).
+
+Izu and Atapchi have escaped compulsory Preservation. They cannot go back to Atapchi’s district. An undercover
+member of the resistance has helped them reach a district already asleep. The assistant offers to help them
+change what they see there. Atapchi wants his ordinary life back.
+
+Decide what the contact in VR can tell them, how they learn what Izu’s arrival means to the public and
+where the first awakening falls in the level sequence. The next two levels remain open.
 
 ## Current direction
 
-**[The promise of waking up](agame-story-directive.md) · 13 December 2026 · Main story complete through the collapse**
+**[The promise of waking up](agame-story-directive.md) · Updated 14 December 2026 · Main story through the collapse**
 
 The inhabitants already distrust Core. When Izu arrives alive from beyond the Voidshield, people wonder whether
 it has been safe outside for years. Core seizes the ship’s records. Then the promised awakening dates disappear.
@@ -29,9 +41,3 @@ The six-pillar layout is provisional.
 
 [Title and naming notes](agame-title-ideas.md) distinguish the working title, an alternative and the name of Atapchi’s
 memory capsules.
-
-## Where to resume
-
-Trace the warnings from the sleeping district to the rival’s last stand. What can the player spot early and
-misinterpret until the celebration? Keep track of what Izu can understand for himself. See the
-[open questions](agame-story-directive.md#still-open).
