@@ -31,6 +31,10 @@ Whether Izu escapes aboard Cirrus-9 as the world collapses remains open.
 [The journey inward](agame-campaign-route.md) records the opening levels and a working route through four rings.
 The six-pillar layout is provisional.
 
+## Working narrative notes
+
+- [The Creators' warfare and the first revolution](creator-revolution-and-habitat.md) · 15 December 2026 — uncanny defenses, the cost of the takeover, Core's founding pride and the late-game habitat ring. Preservation's origin remains an open revision question.
+
 ## Earlier material
 
 1. [First story draft](agame-story-draft-01.md) follows Izu from Cirrus-9 to Penrose World and a possible ending.
