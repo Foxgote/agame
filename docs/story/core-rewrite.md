@@ -2,9 +2,8 @@
 
 **13 December 2026 · Archived proposal · Spoilers**
 
-> The [current story directive](agame-story-directive.md#the-first-rebellion) keeps the AI-assisted revolution.
-> Core introduced compulsory Preservation on the AI’s advice after the takeover. The alternative history below
-> remains here for comparison.
+> The [current story directive](agame-story-directive.md#the-first-rebellion) now adopts the history proposed here.
+> The Creators imposed Preservation and Core inherited it. The later campaign alternatives below remain archived.
 
 ## The revolution inherits the order it fought
 

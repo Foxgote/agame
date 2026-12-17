@@ -1,6 +1,6 @@
 # Tidal Locked — The Creators' warfare and the first revolution
 
-**15 December 2026 · Working narrative note · Spoilers**
+**15 December 2026 · Updated 18 December 2026 · Working narrative note · Spoilers**
 
 Companion to the [current story directive](agame-story-directive.md) and [campaign route](agame-campaign-route.md). This develops the first revolution's character and its late-game environmental payoff without replacing the established outcome of the pillar race.
 
@@ -28,11 +28,9 @@ The area should make the Creators' technological sophistication and the horror o
 
 The timing of the habitat visit relative to the final pillar remains open, as in the campaign route. The innermost ring has no pillars in the current working map.
 
-## Separate question — Preservation before Core
+## Preservation before Core
 
-Two versions remain under consideration:
-
-- The Creators attempted compulsory Preservation before their overthrow, intensifying the rebellion; the victorious rebels subsequently discovered that they too needed it.
-- Compulsory Preservation originated under Core on the AI's advice, as established in the current directive.
-
-The first version creates a sharper historical irony; the second distinguishes the two regimes' decisions and the crises that followed them. The Creator warfare and habitat-ring concepts work with either. No change to Preservation's origin is made here.
+The [first rebellion](agame-story-directive.md#the-first-rebellion) began when the Creators imposed compulsory
+Preservation. After the takeover the rebels discovered that victory had done nothing to resolve the power deficit.
+The AI persuaded them to keep enforcing the order while they rebuilt the Pillars. The families who lost the most
+in the uprising now had to send their neighbours back into stasis.

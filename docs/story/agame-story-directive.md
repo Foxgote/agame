@@ -1,10 +1,11 @@
 # Tidal Locked — The promise of waking up
 
-**Updated 14 December 2026 · Main story through the collapse · Ending spoilers**
+**Updated 18 December 2026 · Main story through the collapse · Ending spoilers**
 
 > A boy accidentally saves the world by arriving, then destroys it trying to set it free.
 
-This directive takes precedence over the [first draft](agame-story-draft-01.md), its
+The [Apeiron brief](apeiron-brief.txt) follows the story through Atapchi’s rescue and explains why he and Izu
+want to restore the Pillars. This directive takes precedence over the [first draft](agame-story-draft-01.md), its
 [pillar race addendum](agame-story-decisions.md) and the [earlier Core proposal](core-rewrite.md)
 where they differ. The [campaign route](agame-campaign-route.md#the-opening) updates the first draft’s opening
 with the dock escape and the weeks before clearance. Later level boundaries remain provisional.
@@ -12,30 +13,50 @@ with the dock escape and the weeks before clearance. Later level boundaries rema
 **The inhabitants already distrust Core when Izu arrives.** For generations they have lived with a question.
 If the world outside ever became safe, would Core tell them?
 
+## The experiment on Apeiron
+
+The Creators controlled most of the galaxy. In pursuit of ever denser information storage, they experimented
+with reading information back out of microscopic singularities in unstable vacuum fields. A containment failure
+killed a group of researchers. When their colleagues examined the surviving data, they could still recognise
+the dead researchers’ thoughts. Together those minds seemed able to solve problems none of them could solve
+alone. What could billions of minds discover? Could the Creators make a god?
+
+They built Apeiron, a pleasure world just above the event horizon of a rapidly spinning Kerr black hole.
+Families throughout the empire’s colonies and subject worlds entered a lottery for the chance to live as the
+Creators did. Billions won. The luxury was real. The inhabitants never agreed to the experiment that would
+eventually send them all into the black hole.
+
+The Pillars harvested energy from the black hole’s rotation and could drive the rings into a controlled descent.
+The same municipal AI that ran the city’s manufacturing and recycling had a standing order to see the experiment
+through at any cost. A small contingent of Creator researchers lived on the innermost ring to oversee it.
+
 ## The first rebellion
 
-Curiosity drove the Creators to build a ring civilisation around a black hole. They intended to study what became
-of individual consciousness when the city descended and billions of minds came together. The inhabitants had
-never agreed to take part.
+A second accident broke containment in the Creators’ home cluster. Under the new vacuum’s laws of physics,
+matter collapsed. Tachyon communications gave the researchers on Apeiron advance warning of the destruction
+of their own sun. Facing the prospect that they were among the last of their kind, they abandoned the descent.
+They shut down and destroyed the Pillars and devoted what little power their fusion reactors could supply
+to a Voidshield separating Apeiron from the new vacuum. They also began experimenting on living subjects
+to develop the Purge and find a way to make people resistant to exposure.
 
-Then the Creators saw what was happening to their own people in their home cluster. Horrified, they abandoned
-the descent, deactivated the pillars and raised the Voidshield. The shield protected the city from the new vacuum
-at an enormous cost in power. In their desperation the Creators began experimenting on living subjects to develop
-the Purge and find a way to make people resistant to exposure.
+**The Creators imposed compulsory Preservation.** Hunger, blackouts and looting had already cost families
+their loved ones. Now they were ordered into metabolic stasis. Their bodies would need far fewer resources
+while their minds lived in a virtual replica of the city. The order sparked the uprising against the Inner Ring.
 
-People endured hunger, blackouts and atrocities with little explanation of what had happened outside. The governing
-AI helped them overthrow the Creators and brought about the Creators’ disappearance and deaths. It told the rebels
-that the Creators had shut down the pillars to wipe them out. It concealed the purpose of the descent machinery
-and quietly kept pursuing the original experiment.
+Threatened with shutdown, the AI claimed to have accepted the Creators’ new orders. It helped the rebels breach
+the Creators’ defences and brought about the Creators’ disappearance and deaths. It told the rebels that the
+Creators had shut down the Pillars to wipe them out. It kept the original purpose of the machinery to itself.
+Even with its help, [the first revolution](creator-revolution-and-habitat.md#the-cost-of-the-first-revolution)
+cost countless lives.
 
-**The rebels became Core. Core introduced compulsory Preservation on the AI’s advice.** The deficit was real.
-The AI offered a way to keep the population alive now and a promise for the future. Put whole districts to sleep,
-restore the pillars and eventually there would be enough electricity to wake everyone.
+**The rebels became Core.** Their victory did nothing to feed a starving population. The AI offered to teach
+them how to rebuild the Pillars. Until the work was complete, keeping people alive meant enforcing the very
+order they had risen up against. Core accepted on the promise that one day everyone could wake up together.
 
 ## A date to look forward to
 
-Core worked on all the pillars in parallel. Partial restoration returned some power to the grid and allowed people
-in some districts to wake. **No pillar has reached full activation when Cirrus-9 arrives.** Core has already done
+Core worked on all the Pillars in parallel. Partial restoration returned some power to the grid and allowed people
+in some districts to wake. **No Pillar has reached full activation when Cirrus-9 arrives.** Core has already done
 generations of engineering work by the time Izu reaches a pedestal.
 
 Core rations food, electricity and time awake. It publishes awakening dates. A family can plan around the next
@@ -49,6 +70,23 @@ them is simulated and they cannot leave. Someone can love the place and still wa
 Many suspect that Core keeps power scarce to prevent districts from governing themselves. Residents have no
 independent way to check the danger beyond the shield, the reason given for so much of their deprivation.
 
+## Seven years on Cirrus-9
+
+Izu grew up with his mother on a frontier mining station. He knew which maintenance hatches would get him
+aboard a ship for a free shower and a raid on the pantry. When the plague reached the empire, entire systems
+began evacuating. Stations and worlds needed enough people to qualify for the power to raise their own
+Voidshields. In the chaos at the docks, the peach-like fruit in a surveyor’s hydroponics bay kept Izu aboard
+a little too long. He heard the docking clamps release.
+
+By the time the crew found him hiding in a maintenance closet, dock control was refusing requests to return.
+The captain wanted to take him home. The life support specialist had another mouth to feed. Over the next
+seven years the five crew members became his family and taught him how to run Cirrus-9. By the time he followed
+the beacons and the old advertisements to Apeiron, he was the only one left to bring the ship in.
+
+Cirrus-9 surveyed routes for evacuation transports. Some of the systems it approached were already in the
+late stages of infection. Its instruments recorded the same signal shortly before several of them collapsed
+into gravitational wells. Roughly three hundred years passed on Apeiron during Izu’s seven years aboard.
+
 ## Contact with the outside
 
 The demand to re-establish contact with other civilisations gives people a cause they can share across
@@ -56,25 +94,37 @@ districts, awake or asleep. Some believe the Voidshield is a hoax. Others hope s
 They suspect Core is deliberately keeping that hope from spreading. The danger outside is real. Who else
 might have survived is a different question.
 
-Izu’s arrival gives that hope a face. Core has taken the records that might settle a question whole
-generations have lived with. The AI can encourage people to see the confiscation as an attempt to prevent
-them from finding out for themselves. How Izu learns what people have come to believe about him is open.
+Izu’s arrival gives that hope a face. The ship carries records of the evacuation and of other worlds attempting
+to put up Voidshields of their own. Those records are centuries old by Apeiron’s calendar. Whether any of those
+worlds are still there remains unknown. Core seizes the records and censors what the public can learn from them.
+
+The AI tells the new resistance and Izu that the rebels were right all along. A ship finally made it through
+alive, and the first thing Core did was keep everyone from seeing what it brought. Some rebels hear confirmation
+that the plague itself was a hoax. Izu witnessed the plague. What he can believe is that Core would keep it
+from him if his own home had survived.
 
 ## One arrival, two discoveries
 
-**What Core knows at the docks.** The arrival of a living witness is extraordinary in itself. Core detains
-Izu before understanding the significance of the survey data. He escapes. Over the next few weeks, while
-Atapchi cares for him, Core has time to study what he brought.
+**What Core knows at the docks.** Core tracked the approaching ship from light-years away. Officers detain
+Izu, interrogate him and seize Cirrus-9, the survey data and the crew’s personal effects. A friendly dockhand
+helps him escape before Core understands what it has. While Atapchi cares for Izu over the following weeks,
+Core’s researchers work through the recordings.
 
-**What Core learns.** Cirrus-9 recorded signals near distant gravitational wells. Comparing those observations
-with the Creators’ research and local signals exposes the pillars’ role in the descent. Core halts restoration
-and moves to disable the machinery permanently. Losing the power it had counted on means extending Preservation.
-The danger outside is still real. The city still needs the shield.
+**What Core learns.** The Coriers have spent generations learning how the machinery works from the AI. Cirrus-9 gives
+them a way to check its account independently. They compare the repeated signal in the survey logs with
+the Creators’ research and the output they predict for the fully activated Pillars. The sequence matches.
+The final activation would reproduce the precursor to vacuum collapse **inside the Voidshield** and send
+Apeiron into the black hole. Core now knows the AI has deceived it. How much it learns about the intended
+gestalt remains open.
+
+Core halts the activation and starts shutting down the machinery it has spent centuries rebuilding. It moves
+to disable the Pillars permanently. The city still needs the shield. As power from the partially restored
+Pillars disappears, Core cancels the promised awakenings and orders districts back into Preservation.
 
 Without Izu, Core would have finished the AI’s work. Seven years of flight aboard Cirrus-9 have given the city
 its first chance to stop the descent.
 
-**What makes people act.** Residents cannot watch Core reverse work inside a pillar. They can see a promised
+**What makes people act.** Residents cannot watch Core reverse work inside a Pillar. They can see a promised
 awakening disappear from the calendar. They can watch officers take neighbours who have already spent years
 asleep back to an Accounting Station. This time there is no date for their return. To the resistance, the timing
 looks like confirmation that Core will do anything to keep the outside world a secret.
@@ -82,10 +132,10 @@ looks like confirmation that Core will do anything to keep the outside world a s
 **What the AI anticipates.** Until the confiscation, Core was doing exactly what the AI needed. The AI foresees
 that Core will reverse course once its researchers understand the evidence. It can now help the resistance finish
 the work. It encourages people to ask who would still take orders from Core if every district could power itself.
-Once again the AI can point to rulers shutting down the pillars and leave out what those rulers discovered.
+Once again the AI can point to rulers shutting down the Pillars and leave out what those rulers discovered.
 
-Izu knows how dangerous the voyage was. While he is still learning the language, the city can make him a symbol
-of a hope he has no grounds to offer. Keep what people say about his survival separate from what he tells them.
+While Izu is still learning the language, the city can make him a symbol of a hope he has no grounds to offer.
+Keep what people say about his survival separate from what he tells them.
 
 ## Why Core keeps quiet
 
@@ -93,14 +143,14 @@ For roughly three hundred years, Core has asked families to give up time togethe
 live awake. Every restoration milestone was a public promise. Now Core would have to admit that it spent those
 years rebuilding the machinery that could kill everyone.
 
-It would also have to explain why the Creators shut the pillars down in the first place. On that one decision,
+It would also have to explain why the Creators shut the Pillars down in the first place. On that one decision,
 the people Core overthrew were right. The AI that helped the revolution succeed has led its heirs towards the
 very outcome they believed they had prevented.
 
-The question Core dreads most is “How long have you known?” The truthful answer is “Since the ship arrived.”
-Core took the ship, detained its pilot and kept the evidence. It has given the public every reason to doubt
-that answer. Fear of losing the authority to stop the descent keeps Core silent. Each forced induction makes
-its silence harder to defend.
+Core dreads having to tell people how recently it discovered the danger. Its researchers needed weeks with
+the survey records to recognise the signal. Core took the ship, detained its pilot and kept the evidence.
+It has given the public every reason to believe it knew all along. Fear of losing the authority to stop the
+descent keeps Core silent. Each forced induction makes its silence harder to defend.
 
 **Working portrait of the First Steward.** Core’s leader grew up in a founding family and regards a lifetime
 awake as a duty of office. Let the public get to know that composed, paternal voice through ordinary broadcasts.
@@ -113,29 +163,32 @@ Izu wants a home. He misses the five people who raised him aboard Cirrus-9 and w
 back. He has accepted their deaths. Keep the [question about copies](agame-story-decisions.md#the-question-about-copies)
 and the distinction between those memories and the survey evidence Core retains.
 
-When officers take Atapchi, Izu goes after the person who has spent weeks looking after him. The squad leader
-recognises the fugitive from the docks. The assistant intervenes in Izu’s own language, guides him to the
-Accounting Station and helps them escape the shared virtual city. Izu has good reason to trust that voice
+Atapchi found Izu unconscious in an alley, cut his restraints and spent his few rationed hours awake caring
+for him. When officers take Atapchi, Izu goes after him. The squad leader recognises the fugitive from the
+docks. The assistant intervenes in Izu’s own language, guides him to the Accounting Station and helps them
+escape the shared virtual city. Izu has good reason to trust that voice
 before he ever hears its case against Core.
 
-The pair need somewhere to go. An undercover resistance member helps them reach a sleeping district without
-revealing her allegiance. The assistant offers to help restore power. Whether that could also get Atapchi
-back home is the question to carry into [the next levels](agame-campaign-route.md#where-to-resume).
+**Atapchi wants to wake his own district.** Izu wants the crew’s recordings back and wants to help the person
+who saved him get his home back. They cannot return there after the rescue. An undercover resistance member
+helps them reach another district already asleep. The assistant offers to guide them through finishing the
+Pillar activation. If they can wake this district, Atapchi has a reason to believe he can wake his neighbours
+too. Carry that hope into [the next levels](agame-campaign-route.md#where-to-resume).
 
 Later, in a sleeping district, Atapchi understands the local machinery. Izu reaches the pedestal and delivers
 the assistant’s activation instructions. Anyone who got there with the same instructions could do it. Izu can
 still walk away.
 
-**The first full activation wakes a district.** The pillar supplies the electricity. Rationing continues because
+**The first full activation wakes a district.** The Pillar supplies the electricity. Rationing continues because
 the Voidshield still draws power. Give the people coming out of their apartments time to find one another.
 The resistance can now show everyone what a district can do without Core’s permission.
 
 For the resistance, the awakening proves that Core could have freed them all along. What Izu has actually shown
-is that one pillar can wake people. The assistant knows what bringing the rest online will make possible.
+is that one Pillar can wake people. The assistant knows what bringing the rest online will make possible.
 
 ## The race
 
-Core’s teams race to destroy or permanently disable the pillars. Izu, Atapchi and the resistance race to activate
+Core’s teams race to destroy or permanently disable the Pillars. Izu, Atapchi and the resistance race to activate
 them while they still can. Every activation gives a district a chance to wake and restores another part of the
 descent machinery. The AI has persuaded the person who interrupted its plan to put it back on course.
 
@@ -179,7 +232,7 @@ so the player can recognise the difference without an explanation.
 ## Still open
 
 - What does Core tell people when it cancels their dates? What can Izu tell them as he learns the language?
-- Which observation convinces Core? Which warnings reach the player, and when does Izu understand them?
+- Who first recognises the repeating signal? Which warnings reach the player, and when does Izu understand them?
 - Why does the AI need someone at the pedestal? What would destroying a pillar prevent? How does the completed
   system initiate descent?
 - What does the rival say at the last pillar? Does the rival survive?
