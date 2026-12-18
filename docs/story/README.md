@@ -6,7 +6,16 @@ staying awake is a privilege.
 **[Apeiron · The opening brief](apeiron-brief.txt)** · 18 December 2026 · The author’s one-paragraph account
 from the first singularity experiment to Izu and Atapchi’s reasons for taking up the Pillar race.
 
-## Where to resume
+## Latest discussion
+
+**18 December 2026 · [Get Cirrus-9 back](story-handoff-2026-12-18.md)** ·
+[Read the conversation](conversation-2026-12-18.md)
+
+Try giving the player one immediate objective. Recovering the ship can stay important even if leaving Apeiron
+loses its appeal. We stopped at the question of who Izu fights in the sleeping districts and how to keep
+the nine-bolt ray gun fun alongside an optional zero-kill run. These ideas are still open.
+
+## Where to resume the level outline
 
 **18 December 2026 · End of 3-2, then 4-1 and 4-2.**
 [Continue from the sleeping district](agame-campaign-route.md#where-to-resume).
@@ -40,6 +49,14 @@ The six-pillar layout is provisional.
 
 - [The Creators’ warfare and the first revolution](creator-revolution-and-habitat.md) · The cost of the takeover,
   Core’s founding pride and the late-game habitat ring.
+- [Star Stealer](story-handoff-2026-12-18.md#star-stealer) · A possible one-time opponent in the Pillar race.
+
+## Apeiron brief
+
+| Version | With paragraph breaks | Single paragraph |
+| --- | --- | --- |
+| With plot clarifications | [Read](briefs/apeiron-brief-paragraphs.txt) | [Read](apeiron-brief.txt) |
+| Grammar and spelling edit | [Read](briefs/apeiron-grammar-paragraphs.txt) | [Read](briefs/apeiron-grammar.txt) |
 
 ## Earlier material
 
@@ -49,5 +66,4 @@ The six-pillar layout is provisional.
 3. [Core as the original rebellion](core-rewrite.md) records the early proposal for Core to inherit compulsory
    Preservation. The current directive adopts that history and revises the race.
 
-[Title and naming notes](agame-title-ideas.md) distinguish the working title, an alternative and the name of Atapchi’s
-memory capsules.
+[Title and naming notes](agame-title-ideas.md) cover the working title, alternatives, Neuromance and Star Stealer.
