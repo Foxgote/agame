@@ -4,11 +4,11 @@
 
 > A boy accidentally saves the world by arriving, then destroys it trying to set it free.
 
-The [Apeiron brief](apeiron-brief.txt) follows the story through Atapchi’s rescue and explains why he and Izu
-want to restore the Pillars. This directive takes precedence over the [first draft](agame-story-draft-01.md), its
+The [campaign route](agame-campaign-route.md#the-opening) and this directive give the current opening and
+Izu’s motive. They supersede the apartment fight and Izu’s immediate goal in the [Apeiron brief](apeiron-brief.txt).
+This directive also takes precedence over the [first draft](agame-story-draft-01.md), its
 [pillar race addendum](agame-story-decisions.md) and the [earlier Core proposal](core-rewrite.md)
-where they differ. The [campaign route](agame-campaign-route.md#the-opening) updates the first draft’s opening
-with the dock escape and the weeks before clearance. Later level boundaries remain provisional.
+where they differ. Later level boundaries remain provisional.
 
 **The inhabitants already distrust Core when Izu arrives.** For generations they have lived with a question.
 If the world outside ever became safe, would Core tell them?
@@ -159,21 +159,25 @@ The title and the person behind it are provisional.
 
 ## The first pillar
 
-Izu wants a home. He misses the five people who raised him aboard Cirrus-9 and wants their ordinary recordings
-back. He has accepted their deaths. Keep the [question about copies](agame-story-decisions.md#the-question-about-copies)
+**Izu wants Cirrus-9 back so he can leave Apeiron.** He spent seven years trying to get off that ship.
+After the interrogation at the docks, he’s terrified of being caught again. He could fall in love with
+Apeiron and still want his ship back.
+
+He misses the five people who raised him aboard Cirrus-9. He has accepted their deaths and still wants
+the recordings of their ordinary days together. Keep the [question about copies](agame-story-decisions.md#the-question-about-copies)
 and the distinction between those memories and the survey evidence Core retains.
 
 Atapchi found Izu unconscious in an alley, cut his restraints and spent his few rationed hours awake caring
-for him. When officers take Atapchi, Izu goes after him. The squad leader recognises the fugitive from the
-docks. The assistant intervenes in Izu’s own language, guides him to the Accounting Station and helps them
-escape the shared virtual city. Izu has good reason to trust that voice
-before he ever hears its case against Core.
+for him. When officers take Atapchi, Izu leaves a safe hiding place to follow them unarmed. The squad
+leader recognises the fugitive from the docks. The assistant intervenes in Izu’s own language, guides
+him to the Accounting Station and helps them escape the shared virtual city. Izu has good reason to
+trust that voice before he ever hears its case against Core.
 
-**Atapchi wants to wake his own district.** Izu wants the crew’s recordings back and wants to help the person
-who saved him get his home back. They cannot return there after the rescue. An undercover resistance member
-helps them reach another district already asleep. The assistant offers to guide them through finishing the
-Pillar activation. If they can wake this district, Atapchi has a reason to believe he can wake his neighbours
-too. Carry that hope into [the next levels](agame-campaign-route.md#where-to-resume).
+**Atapchi wants to wake his own district.** Izu wants to help the person who saved him get his home back.
+They cannot return there after the rescue. An undercover resistance member helps them reach another
+district already asleep. The assistant offers to guide them through finishing the Pillar activation.
+If they can wake this district, Atapchi has a reason to believe he can wake his neighbours too. Carry
+that hope into [the next levels](agame-campaign-route.md#where-to-resume).
 
 Later, in a sleeping district, Atapchi understands the local machinery. Izu reaches the pedestal and delivers
 the assistant’s activation instructions. Anyone who got there with the same instructions could do it. Izu can
@@ -191,6 +195,20 @@ is that one Pillar can wake people. The assistant knows what bringing the rest o
 Core’s teams race to destroy or permanently disable the Pillars. Izu, Atapchi and the resistance race to activate
 them while they still can. Every activation gives a district a chance to wake and restores another part of the
 descent machinery. The AI has persuaded the person who interrupted its plan to put it back on course.
+
+### Fighting for the resistance
+
+Let the player enjoy winning. When Izu kills the Core troops sent to disable a Pillar, the resistance
+has good reason to thank him. The lights come on. Families get time together. When the player finally
+understands what those troops were trying to prevent, let them remember the faces of the people they
+woke. Core was right about the danger and still dragged those people from their homes.
+
+Lethal combat belongs in the physical city as well as in VR. Drop the proposed morality system, zero-kill
+route and routine choice to spare a beaten boss. Izu can spare a particular opponent who sympathises
+with the rebellion when their story gives him a reason to do so. No kill tally determines who can be
+spared or which ending the player gets.
+
+### What the player can suspect
 
 Let the truth emerge in pieces. In the sleeping district, a local boss can dispute the assistant’s account
 of where the power went. Later, a decision by Core can make better sense as an attempt to protect a district

@@ -2,35 +2,51 @@
 
 18 December 2026 · [Conversation](conversation-2026-12-18.md) · [Story archive](README.md)
 
-**Working ideas for the next draft.** The [story directive](agame-story-directive.md) still governs the current
-draft. The [level outline](agame-campaign-route.md#where-to-resume) pauses at the end of 3-2. No gameplay
-changes follow from these notes yet.
+**18 December follow-up.** The [story directive](agame-story-directive.md#fighting-for-the-resistance) and
+[opening levels](agame-campaign-route.md#the-opening) now include the decisions below. The earlier
+[discussion of the phaser, zero kills and scavs](conversation-2026-12-18.md#the-phaser-zero-kills-and-scavs)
+records how we got here. These are story and gameplay design notes. The game code is unchanged.
 
 ## Where we stopped
 
-**Can a player enjoy firing nine photonic bolts into an enemy and still believe in Izu as a person?**
-The latest idea is to look at who is on the other end of the weapon. In a sleeping district, the people in
-the apartments can't defend themselves. Scavengers could prey on them. Some of the guards who chased Izu
-earlier could be local recruits trying to protect their neighbours.
+**Let the player enjoy firing all nine bolts.** The worry was that offering mercy after every boss fight
+would ring hollow if Izu had just killed a roomful of ordinary guards. We dropped the routine mercy
+choice. Izu can still spare a specific opponent who sympathises with the rebellion.
+There’s no morality meter, pacifist route or ending earned by counting kills.
 
-One scene worth testing on paper is a guard defending a residential block from scavs. Would the player choose
-to help? Could someone who prefers parkour and evasion protect the residents too? If the player uses the ray
-gun, what changes for the people in that building? The scene is a suggestion. We haven't placed it in a level.
+The resistance appreciates what Izu does for them, including killing the troops trying to shut down a
+Pillar. Let the player share that pride. The same victory should hurt to remember once they realise
+Core was trying to save everyone. The collapse is settled. The [coda aboard Cirrus-9](agame-story-directive.md#everyone-wakes-up)
+remains open.
+
+**Resume at [late 3-2](agame-campaign-route.md#where-to-resume).** What can the VR contact offer that
+puts Izu’s search for Cirrus-9 and Atapchi’s wish to wake his neighbours on the same path to the first
+Pillar? The objectives for 4-1 and 4-2 are still open.
 
 ## A reason to keep moving
 
-**Core took your ship. Get it back and leave.** After seven years aboard Cirrus-9, Izu has every reason to
-want solid ground. The way Core treats him at the docks could change his mind in an afternoon. The player can
-understand that much even if they skip every explanation of the Pillars.
+**Core took your ship. Get it back and leave.** After seven years aboard Cirrus-9, Izu finally reaches
+solid ground. Core detains him, interrogates him and takes the ship. A dockhand helps him escape. Izu is
+terrified of being caught again. The player can understand his goal long before they understand the Pillars.
 
 Getting the ship back and wanting to leave are two separate desires. The first can carry the game. The second
 can change as the player grows attached to Apeiron. Atapchi still wants his district awake. Izu can help the
 person who saved him while pursuing his own goal.
 
-Keep the crew’s personal recordings separate from the survey readings that expose the danger of the Pillars.
-The proposed change gives the ship itself more weight. It leaves the [two discoveries](agame-story-directive.md#one-arrival-two-discoveries)
-intact. The missing connection is **why the route to Cirrus-9 takes Izu to the first Pillar**. Revisit this
-when deciding what the VR contact can offer at the end of 3-2.
+The crew’s personal recordings still matter to Izu. Keep them separate from the survey readings that
+expose the danger of the Pillars. The [two discoveries](agame-story-directive.md#one-arrival-two-discoveries)
+stand.
+
+## The unarmed opening
+
+At the docks, learn to hide and move between cover. Weeks later, wait out the search of Atapchi’s
+apartment. This replaces the soldering-iron attack in the earlier brief. The guards leave, and Izu
+sees officers taking Atapchi away. Now he has to follow the very people he’s afraid will catch him.
+
+In the streets, learn to dodge, take cover and use parkour. Core wants the civilians alive. Show how
+stun beams, batons and restraint work on someone else first. Give Izu a chance to escape after detection.
+Two details are open. How long does Izu have to recover his footing before a guard can grab him?
+When does he get his first weapon?
 
 ## What the player feels
 
@@ -47,8 +63,8 @@ remorse in view too. The character at the centre of this arc is undecided.
 
 ## The same weapons in two worlds
 
-Keep the physical pleasure of shooting, recoil, dismemberment and ragdoll impacts. The nine-bolt ray gun
-is one of the reasons to make this game. Two approaches came up and can coexist.
+Keep the recoil, dismemberment and ragdoll impacts of the nine-bolt ray gun. Lethal fights can take
+place in either world. These encounter ideas are still available to try.
 
 | Setting or opponent | What to explore |
 | --- | --- |
@@ -58,22 +74,8 @@ is one of the reasons to make this game. Two approaches came up and can coexist.
 | Security machines | Give the full arsenal room to work during escapes and mech fights. |
 | Scavengers | Threats to defenceless sleepers could give Izu a reason to fight with lethal force in reality. |
 
-### Restraint and escalation
-
-- Try a security phaser that knocks people off balance through the existing idea of stability. A player who
-  spares people should still get to shoot and fight. Defeating an opponent and leaving them alive can be
-  enough. A dedicated stun mode is undecided.
-- If the player kills guards, takes their weapons and fires into crowds, further deployments can escalate
-  the conflict. If they show restraint, give movement, improvisation and the people they spared room to matter.
-- **The preferred challenge allows zero direct kills in reality.** Environmental deaths are deliberately
-  exempt, even if the player exploits the physics. Revisit the [apartment encounter](agame-campaign-route.md#the-opening)
-  so the opening never forces a kill.
-- Keep the challenge separate from the question of what ending someone deserves. Sparing a boss should carry
-  the history of how the player treated ordinary people. Leave room for a change of heart after earlier violence.
-  Whether killing scavs affects the count, how VR counts and which actions change an ending all need a decision.
-
-The current directive fixes the collapse and leaves the coda open. Different paths could change what leaving
-means by the time Izu's hand is on the throttle. Changing the collapse itself would be a larger revision.
+**Possible scene.** A local guard who chased Izu earlier is defending a sleeping residential block from
+scavengers. Izu could find himself fighting alongside that guard. The encounter has no assigned level yet.
 
 ## Star Stealer
 

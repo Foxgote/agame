@@ -8,10 +8,11 @@ the world. Keep the opening order. The level boundaries, later environments and 
 ## The opening
 
 **The dock escape comes before the clearance.** Core detains the first survivor to arrive in generations
-and confiscates Cirrus-9’s records. Its researchers have yet to understand what the ship recorded.
+and confiscates Cirrus-9 and everything aboard. Its researchers have yet to understand what the ship recorded.
 
-After a brief, harsh interrogation, Izu escapes with a friendly dockhand’s help. Introduce hiding and cover
-as he works his way out of the docks, exhausted and still in cuffs. He loses consciousness in a wet, neon-lit
+After a brief, harsh interrogation, Izu escapes with a friendly dockhand’s help. He’s terrified of being
+caught again. **He wants Cirrus-9 back so he can get off Apeiron.** Exhausted, unarmed and still in cuffs,
+he hides and moves between cover on his way out of the docks. He loses consciousness in a wet, neon-lit
 alley. Atapchi, a repair technician, finds him there.
 
 Atapchi cuts off the restraints and spends his few hours awake caring for Izu over the following weeks.
@@ -23,10 +24,15 @@ The first sign in the apartment is a light flickering. Blackouts become frequent
 disappear. Then the district gets its emergency Preservation order.
 
 Izu is in the shower again. Atapchi is buying a Neuromance capsule from the vending machine down the corridor.
-Izu cannot understand the sirens. He hears banging and hides. Two guards break in, sweeping the room with
-the laser nets of their capture launchers. Terrified of being detained again, Izu takes them from behind
-with a soldering iron. He calls for Atapchi from the doorway just in time to see two more guards dragging
-him away from the machine. **Chapter 1, Act 1 begins here.**
+Izu cannot understand the sirens. He hears banging and hides. Two guards enter and search the apartment.
+Izu waits for them to leave. From the doorway he sees officers dragging Atapchi away from the vending
+machine. He could stay hidden. Instead he runs after them. **Chapter 1, Act 1 begins here.**
+
+**Keep Izu unarmed through the opening chase.** The guards are taking people alive. Let the player see
+an officer stun a fleeing civilian and close in to restrain them. Izu can understand that much without
+knowing a word of the language. Give him room to dodge the next beam, put cover between himself and
+the patrol and vault out of reach of a baton. If a guard spots him, the pursuit begins. The player can
+break line of sight and hide again. The objective is to keep up with Atapchi’s captors.
 
 The prologue label and level cuts below are provisional. How much of the first week Izu sleeps through and
 where to place Atapchi’s Chicago memory are still open.
@@ -35,7 +41,7 @@ where to place Atapchi’s Chicago memory are still open.
 | --- | --- | --- |
 | Prologue | Docks and alley | Escape with the dockhand’s help. Atapchi finds Izu unconscious. |
 | 1-1 | Atapchi’s apartment | Their routine, Izu’s recovery and increasingly unreliable power. |
-| 1-2 | Apartment corridor and neon streets | Fight the first two guards and pursue the officers taking Atapchi. |
+| 1-2 | Apartment corridor and neon streets | Hide through the search, then follow Atapchi’s captors unarmed. Learn to dodge, take cover and use parkour. |
 | 2-1 | Transit lines | The squad leader recognises Izu. The assistant intervenes. Pursue the transport by bike. |
 | 2-2 | Accounting tents and station | Witness compulsory induction. Find Atapchi in VR and get him out. |
 | 3-1 | Maintenance tunnels and sleeping slums | Take the sewer route on foot, then ride a pod into a silent district. |
@@ -50,8 +56,8 @@ allegiance to herself. Let the chase give way to unhurried parkour and conversat
 In the sleeping district, greenish-white fluorescent light spills out of the corridors. Behind the doors,
 the residents are hooked up to their sets. The shops are closed, most of them looted. The assistant offers to
 help finish the Pillar activation. Atapchi wants to wake his own district. The one they have reached is the
-first place they can test the assistant’s promise. Izu wants to help Atapchi get his home back and recover
-his crew’s recordings.
+first place they can test the assistant’s promise. Izu owes Atapchi his life and wants to help him. He
+still needs a way back to Cirrus-9.
 
 The assistant uses the seizure and censorship of the records to confirm the new rebels’ suspicions about Core.
 They have reason to hope other worlds put up shields in time. Izu knows the plague was real. He has no way to
@@ -62,8 +68,9 @@ recognise the street before asking them to find anyone in it.
 
 ## Where to resume
 
-**Late 3-2.** Who is the contact, and what can they offer that the assistant cannot? How does the pair’s
-search intersect with the [demand for contact with the outside](agame-story-directive.md#contact-with-the-outside)?
+**Late 3-2. Why does getting Cirrus-9 back take Izu to the first Pillar?** Atapchi already has a reason
+to try it. Decide who the VR contact is and what they can offer Izu that the assistant cannot. How does
+the pair’s search intersect with the [demand for contact with the outside](agame-story-directive.md#contact-with-the-outside)?
 The first full activation will wake a district. Its place in the level sequence is open.
 
 **4-1.** Decide whether the resistance is asking them to try the first activation or responding to what

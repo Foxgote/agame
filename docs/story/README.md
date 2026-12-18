@@ -1,19 +1,16 @@
 # Tidal Locked — Story archive
 
-**Campaign and ending spoilers.** A stowaway who spent years trying to get off a ship seeks a home in a city where
-staying awake is a privilege.
-
-**[Apeiron · The opening brief](apeiron-brief.txt)** · 18 December 2026 · The author’s one-paragraph account
-from the first singularity experiment to Izu and Atapchi’s reasons for taking up the Pillar race.
+**Campaign and ending spoilers.** After seven years trying to get off Cirrus-9, Izu lands on Apeiron.
+By the time he escapes the docks he wants his ship back.
 
 ## Latest discussion
 
-**18 December 2026 · [Get Cirrus-9 back](story-handoff-2026-12-18.md)** ·
-[Read the conversation](conversation-2026-12-18.md)
+**18 December 2026 · [Continue from the latest handoff](story-handoff-2026-12-18.md#where-we-stopped)** ·
+[Earlier conversation](conversation-2026-12-18.md)
 
-Try giving the player one immediate objective. Recovering the ship can stay important even if leaving Apeiron
-loses its appeal. We stopped at the question of who Izu fights in the sleeping districts and how to keep
-the nine-bolt ray gun fun alongside an optional zero-kill run. These ideas are still open.
+Izu wants to get his ship back and leave before Core catches him again. He starts [unarmed](agame-campaign-route.md#the-opening).
+Later, the [resistance celebrates his victories](agame-story-directive.md#fighting-for-the-resistance) over
+the very troops trying to save Apeiron. We dropped the morality system and the routine choice to spare bosses.
 
 ## Where to resume the level outline
 
@@ -22,10 +19,11 @@ the nine-bolt ray gun fun alongside an optional zero-kill run. These ideas are s
 
 Izu and Atapchi have escaped compulsory Preservation. They cannot go back to Atapchi’s district. An undercover
 member of the resistance has helped them reach another district already asleep. Atapchi wants to wake his own
-neighbours. Izu wants his crew’s recordings back and wants to help the person who saved him get his home back.
+neighbours. Izu wants to help him and still needs a way back to Cirrus-9.
 
-Decide what the contact in VR can tell them, how they learn what Izu’s arrival means to the public and
-where the first awakening falls in the level sequence. The next two levels remain open.
+**Why does getting Cirrus-9 back take Izu to the first Pillar?** Decide what the contact in VR can offer,
+how they learn what Izu’s arrival means to the public and where the first awakening falls in the level
+sequence. The next two levels remain open.
 
 ## Current direction
 
@@ -52,6 +50,10 @@ The six-pillar layout is provisional.
 - [Star Stealer](story-handoff-2026-12-18.md#star-stealer) · A possible one-time opponent in the Pillar race.
 
 ## Apeiron brief
+
+These versions preserve the author’s earlier account. The [current opening](agame-campaign-route.md#the-opening)
+replaces the soldering-iron attack, and the [directive](agame-story-directive.md#the-first-pillar) updates
+Izu’s reason for wanting Cirrus-9 back.
 
 | Version | With paragraph breaks | Single paragraph |
 | --- | --- | --- |
