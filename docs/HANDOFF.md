@@ -1,5 +1,8 @@
 # 2D Prototype Handoff
 
+**22 December 2026 · Tidal Locked design.** [Buildmancing, weapons, health and limb regeneration](BUILDMANCING_AND_HEALTH.md)
+records the current design and the open equipment question.
+
 For the player physics build being carried into the official project, see the [Moving Anchor handoff](PHYSICS_BUILD_HANDOFF.md).
 
 ## Run

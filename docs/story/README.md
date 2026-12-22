@@ -1,5 +1,7 @@
 # Tidal Locked — Story archive
 
+[Gameplay handoff · 22 December 2026](../BUILDMANCING_AND_HEALTH.md) · Buildmancing, weapons, health and limb regeneration.
+
 **Campaign and ending spoilers.** After seven years trying to get off Cirrus-9, Izu lands on Apeiron.
 By the time he escapes the docks he wants his ship back.
 
