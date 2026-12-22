@@ -1,64 +1,97 @@
 # Tidal Locked — Buildmancing and health
 
-**Design handoff · 22 December 2026** · [Story](story/README.md) · [Movement reference](PHYSICS_BUILD_HANDOFF.md)
+**Design handoff · 23 December 2026** · [Story](story/README.md) · [Movement reference](PHYSICS_BUILD_HANDOFF.md)
 
-**Resume with weapons and equipment.** When a player changes guns, what happens to the cybernetics they
-can choose and the ones they already have installed? Start with [the weapon question](#weapons-and-equipment).
+**Resume with [equipment slots and armour](#equipment-slots-and-armour).** If a player wants more
+protection, what should they give up to get it? Decide how much of a build players can assemble
+directly from their investments and whether any part should depend on a roll.
 
-**Locked for the next prototype.** The investment structure, shared interactions, health bar and
-recovery rules below replace the earlier Movement, Aim and Body build prototype. These are design
-decisions for a future implementation. The designer will fill in abilities, stat benefits and numbers.
-Keep suggestions separate from decisions.
+This is a design handoff for a future prototype. It supersedes the earlier Movement, Aim and Body
+build prototype. The investment structure, weapon compatibility, shared interactions, health bar and
+recovery rules are settled for the next prototype. The equipment model is a working design. The
+designer still owns the ability roster, stat benefits and numbers.
 
 ## Building a character
 
-**Spend a limited pool of points across anatomy and optional Frame affinities.** A player can invest
-entirely in anatomy. A Frame represents an affinity and leaves the rest of the build up to the player.
+**Spend one limited pool of points across Anatomy and Specializations.** A player can invest
+entirely in anatomy, focus on one specialization or combine several. Specializations replace Frames.
 The budget forces trade-offs between depth in one area and access to combinations across several.
 
-| Part | What it does |
-| --- | --- |
-| Anatomical investment | Put points into Brain, Eyes, Arms, Body and Legs. These are the working categories. Splitting Body into chest and abdomen is still under consideration. |
-| Frame investment | Invest in an affinity to qualify for specialised options. A cybernetic can require both anatomical investment and Frame investment. |
-| Cybernetics and modules | Meeting the requirements makes an option available. The player chooses what to install in the relevant body slots. Modules provide abilities. |
-| Modifiers | Change how an installed ability behaves. |
+**Brain, Eyes, Arms, Chest, Tummy and Legs** are the six anatomical investments. Chest and Tummy
+(abdomen) split the old Body category. The working idea ties Chest to health and aerobic endurance
+and Tummy to internal power generation, such as a reactor. Separate stamina and energy bars are
+still a possibility.
 
-Investment categories and equipment slots answer different questions. Investing in Arms doesn't decide
-what goes on either arm. Keep the benefits of individual points separate from the cybernetics unlocked
-at a threshold. The designer has reserved the per-point effects for later.
+Each cybernetic can require points in anatomy alone or in both anatomy and a specialization.
+Meeting a threshold puts it in the eligible pool. Investing in Arms leaves the player free to choose
+what goes on either arm. Keep the benefits of each point separate from the options a threshold unlocks.
 
-### How the pieces interact
-
-The player should be able to assemble a build quickly and keep discovering combinations through play.
-A medic or another specialist can emerge from the player's choices. Keep the basic character capable of
-responsive movement without requiring a particular investment.
-
-- **Within an ability**, an affinity can shape the ability a module provides, and a modifier can change
-  how it works.
-- **Across abilities**, one component can create a condition that another recognises. A modifier can
-  make an action **also count as** another kind of action. Existing effects that respond to the second
-  kind should recognise it without a separate rule for every pairing.
-
-Use the same interaction rules for future content and mods. A player should be able to tell what counts
-as what. How to handle repeated triggers and loops is an implementation question.
-
-**The designer’s sketches, for context only.** Eyes alone could qualify a player for Farsight. Eyes
-plus a Phase affinity could unlock a different way to see through obstructions. Legs plus Rocket could
-unlock Rocket Soles. In another sketch, Rocket shapes a healing shot and a modifier adds homing.
-These illustrate the structure. The roster, requirements and effects remain the designer’s to choose.
+**Roles emerge from the build.** For example, two players could invest heavily in Chest and Tummy
+to play as tanks. One might invest in Wave to project a force field. The other might use Magnetism
+to hold ferromagnetic material in place as a physical shield. Both are sketches. Keep basic movement
+responsive for every build.
 
 ### Weapons and equipment
 
-Keep three questions distinct when continuing the discussion.
+**Players build around the properties of one or several weapons.** The gun in hand never filters
+which cybernetics a player can see or obtain. Swapping, dropping or picking up a weapon leaves the
+installed build intact. Each effect checks the relevant properties when it would trigger.
 
-1. **Eligibility.** Does the player meet the investment requirements?
-2. **Selection.** Do they choose from the eligible list or receive a roll? Does the equipped weapon
-   filter what they see, change what they can obtain, or neither?
-3. **Activation.** After installation, what happens when the player swaps, drops or picks up a weapon?
+**Tentative railgun example.** Arms and Magnetism could unlock a passive ability. Any magnetic
+projectile the player fires would drag nearby magnetic objects along its path. The projectile’s
+speed and mass would influence the strength of the pull. A magnetic railgun round qualifies.
+Switch to a gun firing nonmagnetic rounds and those shots have no pull. Fire a magnetic projectile
+from a different gun and it works again. The formula is open.
 
-**Open proposal.** Allow selection independently of the held weapon and check compatibility when
-the effect is used. This avoids equipping a gun solely to influence a choice. Also decide which
-upgrades travel with the character and which stay on a particular weapon.
+### Cybernetics and modifier chips
+
+**Working model.** Merge modules and cybernetics into one equipment layer. The player installs a
+cybernetic in a body slot. An **active** ability responds to player input. A **passive** ability runs
+continuously or triggers automatically when its conditions are met. Both can take compatible chips.
+
+Use simple, reusable chip names such as **Reverse**. Let the player work out what the chip can do
+in a particular installation. In the railgun sketch, reversing the force would push nearby magnetic
+objects away from the projectile. The same operation could reverse a pull activated by hand.
+
+### How the pieces interact
+
+Keep builds quick to assemble and leave room to discover combinations through play. A specialization
+can shape an ability. One component can create a condition another recognises. A modifier can make
+an action **also count as** another kind of action. Every effect listening for that second kind
+should recognise it. Players should be able to tell what counts as what.
+
+Use the same interaction rules for built-in content and mods. One way to avoid writing a special
+rule for every combination is to separate triggers, tags and effects.
+
+| Mechanic | Question | Railgun sketch |
+| --- | --- | --- |
+| Trigger | When does the ability run? | The player fires a projectile. |
+| Tags | What qualifies? | A magnetic projectile can affect nearby objects tagged as magnetic. |
+| Effect | What happens? | Pull those objects towards the projectile. |
+| Chip | Which part of the effect changes? | Reverse flips the direction of the force. |
+
+This lets a new effect reuse a chip by exposing the same operation. Chip order, repeated triggers
+and preventing effects from triggering each other indefinitely are still open.
+
+Earlier sketches also fit this structure. Eyes alone could qualify a player for Farsight. Eyes
+plus Phase could unlock a way to see through obstructions. Legs plus Rocket could unlock Rocket
+Soles. In another sketch, Rocket shapes a healing shot and a modifier adds homing.
+
+### Equipment slots and armour
+
+**Open for the next discussion.** Separate armour and stat-changing accessories would add another
+set of items and loot tables to balance. If protection depends on drops, two players with the same
+investment might survive very different amounts of damage. A build may be out of reach until the
+right item drops.
+
+- **Slots.** Should each body part have fixed capacity, or should investing more points in it
+  allow more installations?
+- **Armour.** One proposal is to leave separate armour and stat accessories out of the first
+  prototype. If armour is a cybernetic, plating might compete with life support for a Chest slot.
+- **Selection.** The initial choice was to let players select any eligible cybernetic. The idea
+  of rolling for modules reopens this question under the merged model. Should players see the
+  full list or a random subset? With rolls, unlocking more options could make it harder to get
+  the ability a build depends on.
 
 ## Health and injury
 
@@ -98,11 +131,9 @@ same physical outcomes and a clear indication of whether a teammate can be reviv
 
 ## Still for the designer
 
-- Investment cap, how points are acquired, incremental benefits, thresholds, available affinities,
-  slot counts and modifier limits.
-- Weapon compatibility, rolls versus direct selection and the division between equipment and cybernetics.
+- Investment cap, how points are acquired, incremental benefits, thresholds and available specializations.
+- Slot capacity, selection, armour, chip limits and which upgrades, if any, stay on an individual weapon.
 - Injury types, the regenerable reserve, treatment and revival costs, limb function, structural limits
   and reconstruction of augmented limbs.
 
-The next conversation can start with the weapon question above. No additional classes, talent lists,
-medical tiers or progression systems have been chosen.
+No additional classes, talent lists, medical tiers or progression systems have been chosen.
